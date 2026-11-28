@@ -20,18 +20,18 @@
   <meta property="og:image:height" content="360" />
   <meta property="og:locale" content="zh_CN" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="stylesheet" href="style.css" />
-  <script src="core.js" defer></script>
-  <script src="art.js" defer></script>
-  <script src="gl.js" defer></script>
-  <script src="scene.js" defer></script>
-  <script src="now.js" defer></script>
-  <script src="audio.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=128" />
+  <script src="core.js?v=128" defer></script>
+  <script src="art.js?v=128" defer></script>
+  <script src="gl.js?v=128" defer></script>
+  <script src="scene.js?v=128" defer></script>
+  <script src="now.js?v=128" defer></script>
+  <script src="audio.js?v=128" defer></script>
   <script>
     // Only a file:// page needs the embedded backdrop: there the external WebP would taint the canvas/WebGL texture.
-    if (location.protocol === 'file:') document.write('<script src="assets/pond-data.js" defer><\/script>');
+    if (location.protocol === 'file:') document.write('<script src="assets/pond-data.js?v=128" defer><\/script>');
   </script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=128" defer></script>
   <script>
     // 只在托管站点注册离线缓存；Windows 的 pond.local 与 file:// 直开不启用它。
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !location.hostname.endsWith('.local')) {
@@ -50,26 +50,22 @@
       <span class="seal" aria-hidden="true">观</span>
       <div><h1>半亩方塘</h1><p>A LITTLE POND, A QUIET MIND</p></div>
     </header>
-    <div class="top-center ui">
-      <aside class="weather-card" aria-label="时间与天气">
-        <div class="wc-top">
-          <time id="clock"><span class="fc-d">0</span><span class="fc-d">0</span><span class="fc-sep">:</span><span class="fc-d">0</span><span class="fc-d">0</span></time>
-          <div class="wc-when"><div id="calendar"></div><div id="lunar"></div><div id="solar-term"></div></div>
-          <div class="weather-line"><span id="weather-symbol" data-icon="sun"></span><span id="temperature"></span></div>
-          <button class="icon-button" data-panel="weather" aria-label="四时设置" data-icon="sliders"></button>
-        </div>
-        <div class="weather-foot"><span class="status-dot"></span><span id="weather-location">池畔时光</span><span id="weather-note"></span></div>
-        <button class="daily-quote" id="daily-quote" type="button" aria-label="每日寄语，点击换一句"><span id="daily-quote-text">今日 · 心闲池自静</span></button>
-      </aside>
-      <button class="four-state" id="four-state" data-panel="weather" aria-label="当前四时，打开四时设置"><span class="state-dot" aria-hidden="true"></span><span id="four-state-text">春 · 新荷 · 昼 · 晌午 · 晴空</span></button>
-    </div>
-    <aside class="weather-float ui" id="weather-float" hidden aria-label="今日天气">
+    <aside class="weather-float ui" id="weather-float" hidden aria-label="时间与天气">
       <div class="wf-main">
-        <time class="wf-clock" id="wf-clock"><span class="wf-d">0</span><span class="wf-d">0</span><span class="wf-sep">:</span><span class="wf-d">0</span><span class="wf-d">0</span></time>
-        <div class="wf-dates"><div class="wf-calendar" id="wf-calendar"></div><div class="wf-lunar" id="wf-lunar"></div></div>
-        <div class="wf-weather"><span class="wf-icon" id="wf-icon"></span><span class="wf-temp" id="wf-temp">--°C</span></div>
+        <time id="clock" class="wf-clock"><span class="fc-d">0</span><span class="fc-d">0</span><span class="fc-sep">:</span><span class="fc-d">0</span><span class="fc-d">0</span></time>
+        <div class="wf-dates">
+          <div id="calendar"></div>
+          <div id="lunar"></div>
+          <div id="solar-term"></div>
+        </div>
+        <div class="wf-weather"><span id="weather-symbol"></span><span id="temperature"></span></div>
+        <button class="wf-gear icon-button" id="wf-gear" type="button" data-panel="settings" aria-label="池塘设置" data-icon="sliders"></button>
       </div>
-      <div class="wf-foot"><span class="wf-loc"><span class="status-dot"></span><span id="wf-place"></span></span><span class="wf-verse" id="wf-verse"></span></div>
+      <button class="daily-quote" id="daily-quote" type="button" aria-label="每日寄语，点击换一句"><span id="daily-quote-text">今日 · 心闲池自静</span></button>
+      <div class="wf-foot">
+        <span class="wf-loc"><span class="status-dot"></span><span id="weather-location">池畔时光</span></span>
+        <span id="weather-note" class="wf-verse"></span>
+      </div>
     </aside>
     <div class="verse ui" id="verse" role="button" tabindex="0" aria-label="点击换一句诗"><span></span><span></span><i>半 亩</i></div>
     <div class="pond-meta ui"><span class="status-dot"></span><span id="fish-count">24 尾锦鲤，悠然自得</span><span class="meta-divider"></span><span id="fed-count">今日投喂 0 次</span></div>
