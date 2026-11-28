@@ -139,7 +139,7 @@ namespace SkyPond
                 error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
                 throw new Win32Exception(error == 0 ? unchecked((int)0x80004005) : error,
                     $"无法把壁纸窗口挂到桌面层（宿主 0x{Host:X}，GetParent=0x{Native.GetParent(window):X}）" +
-                    (Native.IsElevated() ? "；当前进程是管理员权限，请以普通权限运行" : ""));
+                    (Native.IsElevated() != Native.IsShellElevated() ? "；进程与资源管理器不在同一权限层，请以相同权限运行" : ""));
             }
 
             // Screen pixels → the host's client coordinates (the host spans the whole virtual screen).

@@ -1,11 +1,11 @@
 {
-  "version": "1.2.3",
+  "version": "1.2.5",
   "android": {
-    "versionName": "1.2.3",
-    "versionCode": 9
+    "versionName": "1.2.5",
+    "versionCode": 11
   },
   "windows": {
-    "fileVersion": "1.2.3.0",
-    "manifestVersion": "1.2.3.0"
+    "fileVersion": "1.2.5.0",
+    "manifestVersion": "1.2.5.0"
   }
 }

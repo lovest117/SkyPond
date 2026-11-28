@@ -68,12 +68,17 @@ namespace SkyPond
             // to say what the desktop looked like, even when the person cannot get the interactive window open.
             Diagnostics.Write("===== 启动 =====\r\n" + Diagnostics.EnvironmentReport());
 
-            if (Native.IsElevated())
+            bool elevated = Native.IsElevated(), shellElevated = Native.IsShellElevated();
+            if (elevated != shellElevated)
             {
-                MessageBox.Show("半亩方塘要以普通权限运行。\r\n\r\n当前是管理员权限，Windows 不允许把壁纸窗口挂到资源管理器的桌面层，" +
-                    "池塘会变成一个盖住桌面的空白窗口。\r\n\r\n请关掉后直接双击「0-点我启动.bat」；若右键菜单里勾了" +
-                    "「以管理员身份运行」，取消它。", "半亩方塘", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                Diagnostics.Write("已拒绝启动：当前进程是管理员权限");
+                string layers = elevated
+                    ? "当前进程是管理员权限，而资源管理器是普通权限"
+                    : "当前进程是普通权限，而资源管理器是管理员权限";
+                MessageBox.Show("半亩方塘需要和资源管理器处于同一权限层。\r\n\r\n" + layers +
+                    "，Windows 不允许把壁纸窗口挂到桌面层，池塘会变成一个盖住桌面的空白窗口。\r\n\r\n" +
+                    "请退出后直接双击 SkyPond.exe；不要从管理员终端或“以管理员身份运行”的快捷方式启动。",
+                    "半亩方塘", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Diagnostics.Write("已拒绝启动：进程与资源管理器不在同一权限层");
                 ExitThread();
                 return;
             }
@@ -81,7 +86,7 @@ namespace SkyPond
             if (!File.Exists(Path.Combine(PondPage.WebFolder, "index.html")))
             {
                 MessageBox.Show("文件夹里缺少 web 子目录，池塘的网页没有跟着一起解压。\r\n\r\n" +
-                    "请把整个压缩包解压成一个文件夹，再运行里面的「0-点我启动.bat」；不要把 exe 单独拖出来。",
+                    "请把整个压缩包解压成一个文件夹，再双击里面的 SkyPond.exe；不要把 exe 单独拖出来。",
                     "半亩方塘", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 Diagnostics.Write("已拒绝启动：缺少 web\\index.html");
                 try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + AppDomain.CurrentDomain.BaseDirectory + "\"") { UseShellExecute = true }); } catch (Exception) { }

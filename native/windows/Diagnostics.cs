@@ -91,7 +91,10 @@ namespace SkyPond
             sb.AppendLine("版本：" + AppVersion());
             sb.AppendLine("系统：" + OsName());
             sb.AppendLine("进程：" + (Environment.Is64BitProcess ? "64 位" : "32 位") +
-                          "；管理员权限：" + (Native.IsElevated() ? "是（会导致无法挂到桌面层）" : "否"));
+                          "；管理员权限：" + (Native.IsElevated() ? "是" : "否") +
+                          "；资源管理器管理员权限：" + (Native.IsShellElevated() ? "是" : "否"));
+            if (Native.IsElevated() != Native.IsShellElevated())
+                sb.AppendLine("权限提示：进程与资源管理器不在同一权限层，壁纸无法挂到桌面层。");
             sb.AppendLine("WebView2：" + WebViewVersion());
             sb.AppendLine("程序目录：" + AppDomain.CurrentDomain.BaseDirectory);
             sb.AppendLine("web\\index.html：" + (File.Exists(Path.Combine(PondPage.WebFolder, "index.html")) ? "存在" : "缺失（没有完整解压？）"));

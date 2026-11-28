@@ -40,11 +40,13 @@ namespace SkyPond
         [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT pt);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
         [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
         [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool IsZoomed(IntPtr hwnd);
         [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool IsWindow(IntPtr hwnd);
         [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
+        [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, int processId);
         [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool CloseHandle(IntPtr handle);
         [DllImport("advapi32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
         [DllImport("advapi32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool GetTokenInformation(IntPtr token, int infoClass, out int info, int infoLength, out int returned);
@@ -81,6 +83,43 @@ namespace SkyPond
             }
             catch (Exception) { return false; }
             finally { if (token != IntPtr.Zero) CloseHandle(token); }
+        }
+
+        /// <summary>True when the Explorer process that owns the desktop also runs elevated. A machine with UAC
+        /// disabled (or the built-in Administrator account without filtering) has an elevated Explorer, so a child
+        /// window can be parented into its desktop layer even when SkyPond itself is elevated too.</summary>
+        public static bool IsShellElevated()
+        {
+            try
+            {
+                IntPtr shell = GetShellWindow();
+                if (shell == IntPtr.Zero) return false;
+                uint pid;
+                GetWindowThreadProcessId(shell, out pid);
+                return pid != 0 && IsProcessElevated(pid);
+            }
+            catch (Exception) { return false; }
+        }
+
+        private static bool IsProcessElevated(uint processId)
+        {
+            IntPtr process = IntPtr.Zero, token = IntPtr.Zero;
+            try
+            {
+                // PROCESS_QUERY_LIMITED_INFORMATION works for medium-integrity processes even from an elevated one.
+                process = OpenProcess(0x1000, false, (int)processId);
+                if (process == IntPtr.Zero) return false;
+                if (!OpenProcessToken(process, 0x0008, out token)) return false;
+                int elevation, returned;
+                if (!GetTokenInformation(token, 20, out elevation, sizeof(int), out returned)) return false;
+                return elevation != 0;
+            }
+            catch (Exception) { return false; }
+            finally
+            {
+                if (token != IntPtr.Zero) CloseHandle(token);
+                if (process != IntPtr.Zero) CloseHandle(process);
+            }
         }
 
         /// <summary>Scale from CSS px to device px for a window (1.0 at 96 dpi); falls back to 1 before Windows 10 1607.</summary>

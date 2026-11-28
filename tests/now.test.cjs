@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const context = { window: {} };
 vm.runInNewContext(fs.readFileSync(require.resolve('../now.js'), 'utf8'), context);
-const { seasonOf, minutesOf, clockOf, dateOf, sunMinutes, phaseOf, moonPhaseOf, SEASON_NAMES } = context.window.PondNow;
+const { seasonOf, minutesOf, clockOf, dateOf, sunMinutes, phaseOf, moonPhaseOf, SEASON_NAMES, SOLAR_TERMS, termAt, nextTermAt, dateKey, dailyQuoteAt } = context.window.PondNow;
 
 // 城市当地时刻：UTC 字段已被平移过。
 const local = (m, d, h = 12, min = 0) => new Date(Date.UTC(2026, m - 1, d, h, min));
@@ -19,6 +19,34 @@ test('四季按四立节气切换：立春 2/4、立夏 5/5、立秋 8/7、立�
   assert.equal(seasonOf(local(11, 6)), 'autumn');
   assert.equal(seasonOf(local(11, 7)), 'winter', '11/7 立冬');
   assert.equal(JSON.stringify(SEASON_NAMES), JSON.stringify({ spring: '春', summer: '夏', autumn: '秋', winter: '冬' }));
+});
+
+test('二十四节气表与当前/下一节气：文案只叠加，不参与切季', () => {
+  assert.equal(SOLAR_TERMS.length, 24);
+  const lidong = termAt(local(11, 7));
+  assert.equal(lidong.name, '立冬');
+  assert.equal(lidong.copy, '水始成冰');
+  assert.equal(lidong.today, true);
+  assert.equal(seasonOf(local(11, 7)), 'winter', '立冬仍由四立负责切季');
+  const later = termAt(local(11, 17));
+  assert.equal(later.name, '立冬');
+  assert.equal(later.today, false);
+  assert.equal(termAt(local(1, 3)).name, '冬至', '1 月 1–4 日仍算上一年冬至');
+  assert.equal(termAt(local(1, 5)).name, '小寒');
+  assert.equal(nextTermAt(local(11, 17)).name, '小雪');
+  assert.equal(nextTermAt(local(11, 17)).daysAway, 5);
+  assert.equal(nextTermAt(local(12, 31)).name, '小寒');
+  assert.equal(nextTermAt(local(12, 31)).year, 2027);
+  assert.equal(nextTermAt(local(12, 31)).daysAway, 5);
+});
+
+test('每日寄语按日期固定，点击只改变当天偏移，换天重置语义由调用方处理', () => {
+  const day = local(11, 17);
+  const first = dailyQuoteAt(day, 0);
+  assert.equal(first.key, '2026-11-17');
+  assert.equal(first.text, dailyQuoteAt(day, 0).text, '同一天同一偏移稳定');
+  assert.notEqual(first.text, dailyQuoteAt(day, 1).text, '换一句确实换到另一句');
+  assert.equal(dateKey(local(1, 5)), '2026-01-05');
 });
 
 test('日出日落解析：Open-Meteo 的 daily 数组与单值都能读', () => {

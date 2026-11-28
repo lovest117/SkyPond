@@ -12,3 +12,50 @@
 /* The live wallpaper shows only the pond: the home screen has its own clock and controls. */
 .wallpaper .ui,.wallpaper .zen-exit,.wallpaper #toast{display:none!important}
 /* 时钟：分钟跳变时那一位轻轻翻一下，其余时间完全静止 */#clock{display:inline-flex;align-items:baseline;perspective:200px}.fc-d{display:inline-block;transform-origin:50% 58%;will-change:transform}.fc-sep{display:inline-block;opacity:.5;font-weight:200}.fc-flip{animation:fcFlip .34s cubic-bezier(.32,.06,.3,1) both}body.reduced-motion .fc-d{animation:none !important}@keyframes fcFlip{0%{transform:rotateX(0);opacity:1}42%{transform:rotateX(-80deg) scaleY(.92);opacity:.62}50%{transform:rotateX(84deg) scaleY(.92);opacity:.62}100%{transform:rotateX(0);opacity:1}}
+
+/* 节气文案：只做一行小字与节气当天的轻微色调，不改变四季与天象。 */
+#solar-term{font-size:9px;letter-spacing:.6px;color:#8b785e;line-height:1.5;margin-top:2px;white-space:nowrap}
+.daily-quote{display:block;width:100%;margin:6px 0 0;padding:6px 0 0;border:0;border-top:1px dashed #71815f2e;background:transparent;font-family:"Songti SC","Noto Serif SC",SimSun,serif;font-size:9.5px;letter-spacing:1.1px;color:#6b7d66;text-align:right;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s,opacity .2s}
+.daily-quote:hover{color:#465f48}
+.daily-quote.flip{animation:quoteFlip .36s ease}
+@keyframes quoteFlip{0%{opacity:.2;transform:translateY(2px)}100%{opacity:1;transform:none}}
+.term-day .weather-card{border-color:#d8c39a80;box-shadow:0 5px 26px #7d633818}
+.term-day #solar-term{color:#9a6b45}
+.night #solar-term{color:#d9cbb5}
+.night .daily-quote{color:#dbe5d5;border-top-color:#ffffff26}
+.night .daily-quote:hover{color:#f0f5ea}
+.solar-card{border:1px solid #e0e5d4;background:#fbfbf1;border-radius:10px;padding:12px 14px}
+.solar-head{display:flex;align-items:baseline;gap:8px}
+.solar-head strong{font:500 20px "STKaiti","华文楷体","Kaiti SC","楷体",serif;letter-spacing:3px;color:#42564a}
+.solar-head span{font-size:9px;letter-spacing:1px;color:#9a8f78}
+.solar-card p{font-family:"STKaiti","华文楷体","Kaiti SC","楷体",serif;font-size:14px;letter-spacing:2px;color:#5b6f57;margin:6px 0 4px}
+.solar-card small{font-size:9.5px;line-height:1.7;color:#929a86}
+.solar-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:9px}
+.solar-chip{font-size:9px;text-align:center;padding:6px 2px;border:1px solid #e3e7d8;border-radius:6px;color:#89947f;background:#fbfbf1}
+.solar-chip.current{background:#e3e9d9;border-color:#93a487;color:#466241;font-weight:500}
+@media(max-width:600px){#solar-term{font-size:8px;letter-spacing:0}.daily-quote{font-size:9px;letter-spacing:.6px}.solar-grid{grid-template-columns:repeat(4,1fr)}}
+/* 右上角今日天气浮窗：横版纸色毛玻璃，与左上角天气卡同一视觉语言；纯展示不拦截点击 */
+.weather-float{position:absolute;right:calc(38px + var(--safe-right,0px));top:calc(34px + var(--safe-top,0px));padding:10px 16px 9px;border:1px solid #f7f4dd66;border-radius:13px;background:#eef1dfc4;box-shadow:0 6px 24px #2e4c3518;backdrop-filter:blur(10px);color:#3d5a48;pointer-events:none;z-index:2}
+.weather-float[hidden]{display:none}
+.wf-main{display:flex;align-items:center;gap:16px}
+.wf-clock{font-size:26px;font-weight:300;letter-spacing:1px;font-variant-numeric:tabular-nums;color:#385445;white-space:nowrap}
+.wf-dates{min-width:0}
+.wf-calendar{font-size:10px;letter-spacing:1px;color:#5d7259;line-height:1.5;white-space:nowrap}
+.wf-lunar{font-size:10px;letter-spacing:1px;color:#6e806a;line-height:1.5;white-space:nowrap}
+.wf-weather{display:flex;align-items:center;gap:7px}
+.wf-icon{display:flex;color:#7d8a5f}
+.wf-icon svg{width:19px;height:19px}
+.wf-temp{font-size:15px;font-weight:400;color:#3f5a48;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wf-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid #72836526;padding-top:7px;margin-top:8px;font-size:9px;color:#6e806a}
+.wf-loc{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.wf-verse{font-family:"Songti SC","Noto Serif SC",SimSun,serif;font-size:10px;letter-spacing:.8px;color:#5a6f5c;white-space:nowrap}
+.night .weather-float{background:#d9e2daa6;border-color:#ffffff3d;color:#e2eadb}
+.night .wf-clock{color:#e8f0e1}
+.night .wf-calendar,.night .wf-lunar{color:#dde7d6}
+.night .wf-icon{color:#e9e2c8}
+.night .wf-temp{color:#e8f0e1}
+.night .wf-foot{color:#dde7d6}
+.night .wf-verse{color:#e8f0e1}
+@media(max-width:600px){.weather-float{right:calc(20px + var(--safe-right,0px));top:calc(20px + var(--safe-top,0px));padding:8px 12px 7px;border-radius:11px}.wf-main{gap:10px}.wf-clock{font-size:21px}.wf-calendar,.wf-lunar{font-size:8px;letter-spacing:0}.wf-icon svg{width:16px;height:16px}.wf-temp{font-size:12px}.wf-foot{gap:8px;margin-top:6px;padding-top:5px;font-size:8px}.wf-verse{font-size:9px;letter-spacing:.4px}}
+/* 全屏沉浸时其他界面隐藏，浮窗保留：与 Windows 桌面壁纸所见即所得 */
+.zen .weather-float{opacity:1}

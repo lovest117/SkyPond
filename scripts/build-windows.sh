@@ -54,22 +54,33 @@ fi
 
 cat > "$OUT/README.txt" <<'TXT'
 半亩方塘 · Windows 桌面动态壁纸
+版本：__VERSION__
 
 三步装好
 1. 把整个 zip 解压成一个文件夹（不要只把 exe 或某个文件单独拿出来）
-2. 双击「0-点我启动.bat」；也可以直接双击 SkyPond.exe
+2. 直接双击 SkyPond.exe；不要从管理员终端或“以管理员身份运行”的快捷方式启动
 3. 首次运行时 Windows 可能提示“已保护你的电脑”，这是未签名程序的正常提示，
-   点“更多信息 → 仍要运行”即可。介意的可以先用 Release 里的 SHA256SUMS.txt 核对文件再运行。
+   点“更多信息 → 仍要运行”即可。介意的可以先用 SHA256SUMS.txt 核对文件再运行。
 
 用法
 · 池塘铺满每块屏幕的桌面背景，位于桌面图标之下，不影响正常使用桌面。
+· 顶部日期下方显示当前节气，节气当天会有一行短文案和轻微色调；不改变四季与天象。
+· 天气卡底部的「今日 · …」是每日寄语：按日期固定，点一下可换一句，次日自动回到当天的原句。
 · 在桌面空白处轻点一下：锦鲤游过来抢食。
 · 任务栏通知区域的锦鲤图标（右键）：打开交互窗口（投喂、给锦鲤起名、天气、声音、设置）、
   切换天气与月下观鱼、暂停壁纸动画、重载、开机时启动、退出。双击图标也可打开交互窗口。
 · 被最大化或全屏的窗口挡住、或锁屏时，这块屏幕的池塘自动停止绘制，不占用资源。
 · 退出后桌面恢复为原来的系统壁纸。
+· 双击后只出现空白控件窗口、没有桌面图标时：直接双击 一键修复权限.bat。
+  它会自动检查包、清理兼容性标记、按权限层启动并等待壁纸挂载；能修就直接修，
+  修不了会给出 E01–E09 错误代码、原因、对应章节（常见问题解决方案.md 第 4.1–4.9 节）
+  和反馈日志 zip。不会删除池塘数据，不会自动建账户，也不会静默改 UAC。
+· 说明文档只有一份：常见问题解决方案.md，用支持 Markdown 的编辑器或浏览器打开即可；
+  配图放在 faq-assets\ 目录，复制整个文件夹后图片才不会丢。
+  本版本起，UAC 关闭或内置 Administrator 使整机同为管理员权限时，程序会按同层权限尝试挂载；
+  只有“SkyPond 与资源管理器不在同一权限层”的跨层情况才会拒绝启动。
 · 没能铺上池塘时不会留下盖住桌面的窗口；右键锦鲤图标 →「诊断日志…」可以复制或上传日志。
-   必须以普通权限运行（不要用“以管理员身份运行”），并且要完整解压整个文件夹（web\ 不能少）。
+· 需要完整解压整个文件夹（web\ 不能少）；只把 exe 单独拖出来会提示缺少 web 目录。
 
 要求：Windows 10 / 11，Microsoft Edge WebView2 运行时（Windows 11 自带；Windows 10 若缺少，
 程序会提示并打开下载页）。数据与诊断日志保存在 %LOCALAPPDATA%\SkyPond。
@@ -77,21 +88,26 @@ cat > "$OUT/README.txt" <<'TXT'
 不登录、不统计、不上传池塘内容。不联网也能正常用，只是没有实时天气。
 TXT
 # Notepad reads UTF-8 without a BOM fine on Windows 10 1903+, but a BOM keeps older builds from guessing wrong.
+# 版本行从 version.json 注入，避免 README.txt 里再留一份会漂移的版本号。
+# 用「重定向到临时文件再换回」而不是 sed -i：BSD sed（macOS）的 -i 需要额外参数。
+sed "s/__VERSION__/$VERSION/" "$OUT/README.txt" > "$WORK/readme-versioned" && mv "$WORK/readme-versioned" "$OUT/README.txt"
 printf '\xEF\xBB\xBF' | cat - "$OUT/README.txt" > "$WORK/readme" && mv "$WORK/readme" "$OUT/README.txt"
 
-# 小白入口：双击就能开，找不到 exe 时给出“整个文件夹一起解压”的提示。
-# 不做 Zone.Identifier 解锁——那是绕过系统安全提示，交给人自己判断。
-python3 - "$PROJ/0-点我启动.bat" "$OUT/0-点我启动.bat" <<'PY'
-import sys
-src, dst = sys.argv[1], sys.argv[2]
-text = open(src, encoding='utf-8').read().replace('\r\n', '\n')
-# cmd 解析 .bat 用 CRLF 最稳妥，仓库里存的是 LF 也不怕。
-open(dst, 'w', encoding='utf-8', newline='').write(text.replace('\n', '\r\n'))
-PY
+# Windows 包统一直接双击 SkyPond.exe；这里只放 FAQ、权限修复脚本和对应配图。
+for name in "常见问题解决方案.md" "fix-permissions.ps1" "一键修复权限.bat"; do
+  if [[ -f "$ROOT/$name" ]]; then cp "$ROOT/$name" "$OUT/$name"; fi
+done
+if [[ -d "$ROOT/faq-assets" ]]; then cp -R "$ROOT/faq-assets" "$OUT/faq-assets"; fi
 
 echo "▸ Packing…"
 mkdir -p "$ROOT/dist"
 rm -f "$ZIP"
-(cd "$(dirname "$OUT")" && zip -qr -X "$ZIP" "$(basename "$OUT")")
+if command -v zip >/dev/null 2>&1; then
+  (cd "$(dirname "$OUT")" && zip -qr -X "$ZIP" "$(basename "$OUT")")
+else
+  # Git Bash on Windows ships without zip; fall back to PowerShell's Compress-Archive.
+  powershell.exe -NoProfile -NonInteractive -Command \
+    "Compress-Archive -Path '$(cygpath -w "$OUT")' -DestinationPath '$(cygpath -w "$ZIP")' -CompressionLevel Optimal -Force" >/dev/null
+fi
 echo "✓ Built $OUT"
 echo "✓ Packed $ZIP ($(du -h "$ZIP" | cut -f1))"

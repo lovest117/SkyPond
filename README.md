@@ -30,14 +30,14 @@ Windows · Android 动态壁纸，也能在浏览器和 Wallpaper Engine 里运�
 
 | 平台 | 预编译包 / 获取方式 | 说明 |
 | --- | --- | --- |
-| Windows 10 / 11 | `SkyPond-<版本>-Windows.zip`（Release 已提供） | 解压整个文件夹，双击包内的 `0-点我启动.bat`（或直接双击 `SkyPond.exe`）；通知区域锦鲤图标控制。若提示“已保护你的电脑”，点“更多信息 → 仍要运行” |
+| Windows 10 / 11 | `SkyPond-<版本>-Windows.zip`（Release 已提供） | 解压整个文件夹，直接双击 `SkyPond.exe`；通知区域锦鲤图标控制。若提示“已保护你的电脑”，点“更多信息 → 仍要运行” |
 | Android 7.0+ | `SkyPond-<版本>-Android.apk`（Release 已提供） | 传到手机安装，允许「安装未知来源应用」；也可运行 `scripts/build-android-linux.sh` 自行构建，详见下方「安卓动态壁纸（APK）」 |
 | 浏览器 / Wallpaper Engine | `SkyPond-<版本>-Web.zip`（Release 已提供），也可直接用源码 | 解压后打开 `index.html`，或导入含 `project.json` 的目录；本地也可 `npm run dev` |
 | 在线站点 | [skypond.pages.dev](https://skypond.pages.dev/) | 打开即玩；支持“添加到主屏幕”，第二次打开可离线显示。产品介绍、下载、隐私与更新记录在 `/about/`、`/download/`、`/privacy/`、`/changelog/` |
 
-> 当前 Release（v1.2.3）提供 Windows / Android / Web 三个平台的预编译包与 `SHA256SUMS.txt` 校验和。Android 原生壳已完成品牌改名（包名 `com.skypond.koipond`、应用名「半亩方塘」）并打包四季背景图。
+> 本地候选版本 v1.2.5 尚未发布；Release 仍以线上最新版为准。审核通过后由 CI 生成 Windows / Android / Web 三个平台的预编译包与 `SHA256SUMS.txt` 校验和。Android 原生壳已完成品牌改名（包名 `com.skypond.koipond`、应用名「半亩方塘」）并打包四季背景图。
 
-Windows 包内附了给不熟电脑的人看的两份东西：`0-点我启动.bat`（双击即开；万一只把 bat 拖出来、没解压整个文件夹，它会提示「整个文件夹一起解压」）和 `README.txt`（三步装好、用法、卸载与数据位置）。脚本只负责启动和提示，不会替你去动系统的「已保护你的电脑」拦截——那是绕过安全提示，交给用户自己判断；想先核验文件，用 Release 里的 `SHA256SUMS.txt`。
+Windows 包内附了给不熟电脑的人看的三份东西：`README.txt`（三步装好、用法、卸载与数据位置）、`常见问题解决方案.md`（启动空白窗口、权限、UAC、SmartScreen 与日志上报，配图在 `faq-assets/`）和 `一键修复权限.bat`（配合 `fix-permissions.ps1` 诊断/恢复启动权限）。现在直接双击 `SkyPond.exe` 即可，不再需要启动 bat；若提示“已保护你的电脑”，点“更多信息 → 仍要运行”——那是 Windows 对未签名程序的正常提示，交给用户自己判断，脚本不会绕过它。想先核验文件，用 Release 里的 `SHA256SUMS.txt`。
 
 之前的两个演示素材（`SkyPond-wallpaper-demo.mp4`、`SkyPond-AOD-demo.gif`）拍的是旧界面，v1.2.0 里暂时撤下，按新的四时面板与此刻此地重录后再补到 Release；想看旧观感可以去 [v1.1.0](https://github.com/lovest117/SkyPond/releases/tag/v1.1.0)。
 
@@ -128,6 +128,8 @@ npm test
 npm run build
 ```
 
+后续功能计划见 [docs/roadmap-1.3.0.md](docs/roadmap-1.3.0.md)。
+
 测试覆盖：追食和单次记账、食物落在身下也能吃到、长时间边界稳定性、游动姿态与体长、受惊逃离、避开荷叶、鱼食上限与过期、天气映射、异常存档清洗、手绘花纹持久化、纯红花色存档与像素颜色、青鲢混游与体形、各天气画面参数一致与云量、雨打荷叶的水花与颤动回稳、大雨闪电与雷声事件、鱼苗养成（同一天不重复计天、七天成年、老存档按成年兼容）、岸边排队进场顺序、四立节气边界、日出日落解析、昼四时段与入夜时刻、极昼或离线兜底、月相四档、当地时刻文案。
 
 `npm run build` 只替换 `dist/` 中的网页文件，不会删除其中的 APK 等打包产物。
@@ -181,7 +183,7 @@ gh auth login              # 首次使用时登录
 - 数据和日志保存在 `%LOCALAPPDATA%\SkyPond`。每次启动都会往 `error.log` 写一段环境与桌面层记录。
 - 桌面上没能铺上池塘时，不会留下一个盖住图标的全屏窗口；托盘图标会弹提示。
 - 遇到问题：右键锦鲤图标 →「诊断日志…」，可复制全文、打开日志文件夹，或一键上传到匿名粘贴服务（dpaste，保留 30 天、无需账号），拿到链接发回来即可。日志已去掉用户名、电脑名与用户目录。
-- 必须以普通权限运行：以管理员身份运行时 Windows 不允许把窗口挂进资源管理器的桌面层，程序会提示并退出。同理，需要完整解压整个文件夹（`web\` 子目录不能少）。
+- 权限层：程序会比较自身与资源管理器的权限层；只有两者不在同一权限层时才拒绝启动。普通账户直接双击即可；UAC 关闭或内置 Administrator 导致整机同为管理员权限时，也会按同层权限尝试挂载。同理，需要完整解压整个文件夹（`web\` 子目录不能少）。
 
 验证范围：可执行文件、清单（按显示器 DPI 感知）、图标、WebView2 加载器（x86 / x64 / ARM64）均已检查，编译时警告视为错误且零警告，并已在 Windows 10 / 11 上实际启动运行验证。首次运行时 Windows 可能提示“已保护你的电脑”（未签名程序），点“更多信息 → 仍要运行”。
 
