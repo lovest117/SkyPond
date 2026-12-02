@@ -51,11 +51,9 @@ Windows · Android 动态壁纸，亦可在浏览器与 Wallpaper Engine 中赏�
 | 浏览器 / Wallpaper Engine | `SkyPond-<版本>-Web.zip` | 解压后打开 `index.html`；Wallpaper Engine 导入含 `project.json` 的目录 |
 | 在线站点 | [skypond.pages.dev](https://skypond.pages.dev/) | 打开即玩，支持“添加到主屏幕”，第二次打开可离线显示 |
 
-> 当前源码版本为 v1.3.0（气候带四季、节气当天亮相、388 城本地查询、托盘「设置」子菜单，尚未发布，详见 [v1.3.0 更新说明](docs/release-notes-1.3.0.md)）；Release 与在线站点仍是 v1.2.6，按 CI 流程打 tag 后才会生成各平台预编译包与 `SHA256SUMS.txt` 校验和。
-
 Windows 首次运行若提示“已保护你的电脑”，点“更多信息 → 仍要运行”——那是 Windows 对未签名程序的正常提示。包内附 `README.txt`（三步装好）、`常见问题解决方案.md`（配图排障）与 `一键修复权限.bat`，不熟电脑也能照着装好。想先核验文件，用 Release 里的 `SHA256SUMS.txt`。
 
-iPhone：iOS 不允许第三方应用提供动态壁纸，因此没有 iPhone 版本；可以在 Safari 中打开网页版全屏观赏。手机扫码打开网页版：
+手机扫码打开网页版：
 
 ![半亩方塘网页版二维码](assets/qr-site.svg)
 
