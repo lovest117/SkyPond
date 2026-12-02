@@ -20,7 +20,7 @@ $LogDir = Join-Path $env:LOCALAPPDATA 'SkyPond'
 $ScriptLog = Join-Path $LogDir 'permission-fix.log'
 $AppLog = Join-Path $LogDir 'error.log'
 $BackupPath = Join-Path $LogDir 'permission-fix-backup.json'
-$RequiredVersion = [version]'1.2.5.0'
+$RequiredVersion = [version]'1.3.0.0'
 
 function Write-Log([string]$Message) {
     try {
@@ -151,7 +151,7 @@ function Test-WebView2Runtime {
 
 function Get-ErrorInfo([string]$Code) {
     switch ($Code) {
-        'E01' { return [pscustomobject]@{ Code = 'E01'; Title = '旧版本包'; Why = '当前 exe 不是 1.2.5，旧版只要检测到自己高权限就会拒绝，不比较资源管理器。'; Action = '换成 1.2.5 完整包，解压到新目录；不要运行旧的 SkyPond 目录、旧快捷方式或旧的 0-点我启动.bat。'; Doc = '第 4.1 节' } }
+        'E01' { return [pscustomobject]@{ Code = 'E01'; Title = '旧版本包'; Why = '当前 exe 不是 1.3.0，旧版只要检测到自己高权限就会拒绝，不比较资源管理器。'; Action = '换成 1.3.0 完整包，解压到新目录；不要运行旧的 SkyPond 目录、旧快捷方式或旧的 0-点我启动.bat。'; Doc = '第 4.1 节' } }
         'E02' { return [pscustomobject]@{ Code = 'E02'; Title = '缺少 web 目录'; Why = '没有完整解压，SkyPond.exe 找不到 web\index.html。'; Action = '把整个 zip 解压成一个文件夹，确认 SkyPond.exe 和 web 文件夹在同一层，再双击 exe。'; Doc = '第 4.2 节' } }
         'E03' { return [pscustomobject]@{ Code = 'E03'; Title = '缺少 WebView2 运行时'; Why = 'Windows 10 没有安装 Microsoft Edge WebView2 Runtime，网页无法加载。'; Action = '脚本会打开微软官方下载页；安装 Evergreen Runtime 后重新双击一键修复权限.bat。'; Doc = '第 4.3 节' } }
         'E04' { return [pscustomobject]@{ Code = 'E04'; Title = '与资源管理器权限层不同'; Why = 'SkyPond 和 explorer 不在同一完整性级别，壁纸无法挂到 WorkerW 桌面层。'; Action = '脚本已尝试改用资源管理器或管理员权限启动；仍失败时，按文档 4.4 改用标准用户、恢复 UAC 或更换启动父进程。'; Doc = '第 4.4 节' } }

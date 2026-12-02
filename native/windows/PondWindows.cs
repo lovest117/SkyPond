@@ -18,9 +18,10 @@ namespace SkyPond
         public static readonly Color Backdrop = Color.FromArgb(0x74, 0x8d, 0x79);
         public static string WebFolder => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "web");
 
-        /// <summary>A WebView2 showing the pond; <paramref name="mode"/> "wallpaper" hides the page's controls.</summary>
+        /// <summary>A WebView2 showing the pond; <paramref name="mode"/> "wallpaper" hides the page's controls.
+        /// <paramref name="onReady"/> runs once the page has loaded, for opening a panel straight away.</summary>
         public static async Task<WebView2> Create(Control parent, CoreWebView2Environment env, string mode, Action<WebView2, string> onSave,
-            Action<WebView2, CoreWebView2ProcessFailedKind> onProcessFailed)
+            Action<WebView2, CoreWebView2ProcessFailedKind> onProcessFailed, Action<CoreWebView2> onReady = null)
         {
             var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Backdrop };
             parent.Controls.Add(view);
@@ -46,6 +47,8 @@ namespace SkyPond
             // uninstaller of an Edge-family product such as Copilot, which kills every msedgewebview2 process to
             // release the DLL locks) has nothing left to reload — that view needs rebuilding from the environment.
             core.ProcessFailed += (s, e) => onProcessFailed(view, e.ProcessFailedKind);
+            // The page is ready: the tray's "设置" can now reach into it (and survives an F12 reload).
+            if (onReady != null) core.NavigationCompleted += (s, e) => { if (e.IsSuccess) { try { onReady(core); } catch (Exception) { } } };
             core.Navigate($"https://{Host}/index.html" + (mode == null ? "" : "?mode=" + mode));
             return view;
         }
@@ -157,10 +160,20 @@ namespace SkyPond
             MinimumSize = new Size(LogicalToDeviceUnits(440), LogicalToDeviceUnits(600));
         }
 
-        public async Task Start(CoreWebView2Environment env, Action<WebView2, string> onSave, Action<WebView2, CoreWebView2ProcessFailedKind> onProcessFailed)
+        /// <summary>Opens the pond's controls; <paramref name="panel"/> (fish / weather / settings) is opened once the page
+        /// has loaded, so the tray can go straight to a panel instead of leaving the person to find it.</summary>
+        public async Task Start(CoreWebView2Environment env, Action<WebView2, string> onSave, Action<WebView2, CoreWebView2ProcessFailedKind> onProcessFailed, string panel = null)
         {
             Show();
-            View = await PondPage.Create(this, env, null, onSave, onProcessFailed);
+            View = await PondPage.Create(this, env, null, onSave, onProcessFailed,
+                panel == null ? (Action<CoreWebView2>)null : core => OpenPanel(core, panel));
+        }
+
+        /// <summary>Asks the loaded page to open one of its panels.</summary>
+        public static void OpenPanel(CoreWebView2 core, string panel)
+        {
+            if (core == null || string.IsNullOrEmpty(panel)) return;
+            _ = core.ExecuteScriptAsync("window.pondControl&&pondControl.open(" + PondPage.JsString(panel) + ")");
         }
     }
 }

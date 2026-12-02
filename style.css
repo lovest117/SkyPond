@@ -30,10 +30,7 @@
 .solar-head span{font-size:9px;letter-spacing:1px;color:#9a8f78}
 .solar-card p{font-family:"STKaiti","华文楷体","Kaiti SC","楷体",serif;font-size:14px;letter-spacing:2px;color:#5b6f57;margin:6px 0 4px}
 .solar-card small{font-size:9.5px;line-height:1.7;color:#929a86}
-.solar-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:9px}
-.solar-chip{font-size:9px;text-align:center;padding:6px 2px;border:1px solid #e3e7d8;border-radius:6px;color:#89947f;background:#fbfbf1}
-.solar-chip.current{background:#e3e9d9;border-color:#93a487;color:#466241;font-weight:500}
-@media(max-width:600px){#solar-term{font-size:8px;letter-spacing:0}.daily-quote{font-size:9px;letter-spacing:.6px}.solar-grid{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:600px){#solar-term{font-size:8px;letter-spacing:0}.daily-quote{font-size:9px;letter-spacing:.6px}}
 /* 右上角信息卡片：原顶部天气卡全部信息移此；交互窗口为完整形态，壁纸层/全屏为精简形态 */
 .weather-float{position:absolute;right:calc(38px + var(--safe-right,0px));top:calc(34px + var(--safe-top,0px));display:flex;flex-direction:column;gap:7px;padding:11px 16px 10px;border:1px solid #f7f4dd66;border-radius:13px;background:#eef1dfc4;box-shadow:0 6px 24px #2e4c3518;backdrop-filter:blur(10px);color:#3d5a48;z-index:2}
 .weather-float[hidden]{display:none}

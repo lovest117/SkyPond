@@ -27,6 +27,7 @@ namespace SkyPond
         private InteractiveForm window;
         private bool userPaused, locked, rebuilding, quitting, soundOn, opening;
         private string weather = "sunny";
+        private string season = "spring";
         private bool night;
         // Taps on the desktop, seen through a low-level mouse hook (the desktop icons layer takes the real clicks).
         private IntPtr hook;
@@ -188,6 +189,8 @@ namespace SkyPond
             foreach (var v in Views) if (v != from) _ = v.CoreWebView2.ExecuteScriptAsync(call);
             var w = Regex.Match(json, "\"weather\":\"(\\w+)\"");
             if (w.Success) weather = w.Groups[1].Value;
+            var b = Regex.Match(json, "\"background\":\"(\\w+)\"");
+            if (b.Success) season = b.Groups[1].Value;
             var n = Regex.Match(json, "\"night\":(true|false)");
             if (n.Success) night = n.Groups[1].Value == "true";
             var s = Regex.Match(json, "\"soundOn\":(true|false)");
@@ -293,13 +296,27 @@ namespace SkyPond
             menu.Items.Add(new ToolStripMenuItem("半亩方塘") { Enabled = false });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("打开交互窗口", null, (s, e) => OpenWindow());
-            var weatherMenu = new ToolStripMenuItem("天气");
+
+            // 桌面参数先给能直接改的：季节、昼夜、天气在托盘里就能换，不必开窗口；窗口开着会跟着同步。
+            // 其余细项（雨雪量、此刻此地、锦鲤与声音）从子菜单直接跳到对应面板。
+            var settingsMenu = new ToolStripMenuItem("设置");
+            var seasonMenu = new ToolStripMenuItem("季节");
+            foreach (var (name, value) in new[] { ("春 · 新荷", "spring"), ("夏 · 蝉鸣", "summer"), ("秋 · 残荷", "autumn"), ("冬 · 静雪", "winter") })
+                seasonMenu.DropDownItems.Add(new ToolStripMenuItem(name, null, (s, e) => { season = value; Command($"{{season:'{value}'}}"); }) { Tag = value });
+            settingsMenu.DropDownItems.Add(seasonMenu);
+            var lightMenu = new ToolStripMenuItem("昼夜");
+            foreach (var (name, isNight) in new[] { ("昼 · 四时", false), ("夜 · 月下观鱼", true) })
+                lightMenu.DropDownItems.Add(new ToolStripMenuItem(name, null, (s, e) => { night = isNight; Command(night ? "{night:true}" : "{night:false}"); }) { Tag = isNight });
+            settingsMenu.DropDownItems.Add(lightMenu);
+            var weatherMenu = new ToolStripMenuItem("天象");
             foreach (var (name, value) in new[] { ("晴日", "sunny"), ("多云", "cloudy"), ("下雨", "rain"), ("落雪", "snow") })
                 weatherMenu.DropDownItems.Add(new ToolStripMenuItem(name, null, (s, e) => { weather = value; Command($"{{weather:'{value}'}}"); }) { Tag = value });
-            weatherMenu.DropDownItems.Add(new ToolStripSeparator());
-            var nightItem = new ToolStripMenuItem("月下观鱼", null, (s, e) => { night = !night; Command(night ? "{night:true}" : "{night:false}"); });
-            weatherMenu.DropDownItems.Add(nightItem);
-            menu.Items.Add(weatherMenu);
+            settingsMenu.DropDownItems.Add(weatherMenu);
+            settingsMenu.DropDownItems.Add(new ToolStripSeparator());
+            settingsMenu.DropDownItems.Add(new ToolStripMenuItem("四时与位置", null, (s, e) => OpenWindow("weather")) { ToolTipText = "在交互窗口里打开「四时」面板" });
+            settingsMenu.DropDownItems.Add(new ToolStripMenuItem("池塘设置", null, (s, e) => OpenWindow("settings")) { ToolTipText = "在交互窗口里打开「池塘设置」面板" });
+            menu.Items.Add(settingsMenu);
+
             var pause = new ToolStripMenuItem("暂停壁纸动画", null, (s, e) => { userPaused = !userPaused; UpdateVisibility(); });
             menu.Items.Add(pause);
             // The wallpaper pages have no controls of their own, so sound is switched from here (or the window's bottom bar).
@@ -313,22 +330,35 @@ namespace SkyPond
             menu.Items.Add("退出半亩方塘", null, (s, e) => Quit());
             menu.Opening += (s, e) =>
             {
+                foreach (ToolStripItem i in seasonMenu.DropDownItems) if (i is ToolStripMenuItem mi && mi.Tag is string v) mi.Checked = v == season;
                 foreach (ToolStripItem i in weatherMenu.DropDownItems) if (i is ToolStripMenuItem mi && mi.Tag is string v) mi.Checked = v == weather;
-                nightItem.Checked = night; pause.Checked = userPaused; startup.Checked = IsStartup(); soundItem.Checked = soundOn;
+                foreach (ToolStripItem i in lightMenu.DropDownItems) if (i is ToolStripMenuItem mi && mi.Tag is bool n) mi.Checked = n == night;
+                pause.Checked = userPaused; startup.Checked = IsStartup(); soundItem.Checked = soundOn;
             };
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += (s, e) => OpenWindow();
             tray.Visible = true;
         }
 
-        public async void OpenWindow()
+        public void OpenWindow() => OpenWindow(null);
+
+        /// <summary>Opens the pond's controls, or brings the open window forward; <paramref name="panel"/>
+        /// ("fish" / "weather" / "settings") jumps straight to that panel.</summary>
+        public async void OpenWindow(string panel)
         {
             if (env == null) return;
-            if (window != null && !window.IsDisposed) { window.WindowState = window.WindowState == FormWindowState.Minimized ? FormWindowState.Normal : window.WindowState; window.Activate(); return; }
-            window = new InteractiveForm();
-            window.FormClosed += (s, e) => { window = null; };
+            if (window != null && !window.IsDisposed)
+            {
+                if (window.WindowState == FormWindowState.Minimized) window.WindowState = FormWindowState.Normal;
+                window.Activate();
+                InteractiveForm.OpenPanel(window.View?.CoreWebView2, panel);
+                return;
+            }
+            var form = new InteractiveForm();
+            window = form;
+            form.FormClosed += (s, e) => { if (ReferenceEquals(window, form)) window = null; };
             opening = true;
-            try { await window.Start(env, OnSave, OnProcessFailed); }
+            try { await form.Start(env, OnSave, OnProcessFailed, panel); }
             finally { opening = false; }
         }
 

@@ -1,12 +1,12 @@
 'use strict';
 // 只缓存池塘本身（同源静态资源）。天气接口和第三方请求一律不缓存。
 // 每次发版递增 V：生成新缓存名，activate 时自动清掉旧缓存，确保网页版不被旧文件卡住。
-const V = '128';
+const V = '130';
 const CACHE = 'skypond-shell-v' + V;
 const CORE = [
   '/', '/index.html',
   '/style.css?v=' + V, '/core.js?v=' + V, '/art.js?v=' + V, '/gl.js?v=' + V,
-  '/scene.js?v=' + V, '/now.js?v=' + V, '/audio.js?v=' + V, '/app.js?v=' + V,
+  '/scene.js?v=' + V, '/now.js?v=' + V, '/cities.js?v=' + V, '/audio.js?v=' + V, '/app.js?v=' + V,
   '/project.json', '/manifest.json',
   '/assets/pond.webp', '/assets/pond-spring.webp', '/assets/pond-summer.webp',
   '/assets/pond-autumn.webp', '/assets/pond-winter.webp',

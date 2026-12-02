@@ -12,6 +12,7 @@ const ICONS={
   snow:'M12 2v20 M3 7l18 10 M3 17 21 7 M9 4l3 3 3-3 M9 20l3-3 3 3 M3 10l4-1 1-4 M16 19l1-4 4-1 M3 14l4 1 1 4 M16 5l1 4 4 1',
   moon:'M20 14a8.5 8.5 0 1 1-10-11 7 7 0 0 0 10 11Z',
   sliders:'M5 3v4 M5 11v10 M12 3v10 M12 17v4 M19 3v3 M19 10v11 M2 7h6v4H2V7Z M9 13h6v4H9v-4Z M16 6h6v4h-6V6Z',
+  season:'M12 21V11 M12 11C12 6.5 8.5 3 4 3c0 5 3.5 8 8 8Z M12 13c0-4 3.5-7.5 8-7.5 0 4.5-3.5 7.5-8 7.5Z',
   'sound-off':'M11 4 5 9H2v6h3l6 5V4Z M16 9l6 6 M22 9l-6 6',
   sound:'M11 4 5 9H2v6h3l6 5V4Z M15 8a6 6 0 0 1 0 8 M18 5a10 10 0 0 1 0 14',
   expand:'M8 3H3v5 M16 3h5v5 M21 16v5h-5 M8 21H3v-5',
@@ -26,12 +27,12 @@ let saved=null;try{saved=sanitizeSave(JSON.parse(STORAGE_KEYS.map(k=>localStorag
 const BACKGROUNDS=[
   {id:'default',label:'默认',src:window.POND_IMAGE||'assets/pond.webp'},
   {id:'spring',label:'春 · 新荷',src:'assets/pond-spring.webp'},
-  {id:'summer',label:'夏 · 盛荷',src:'assets/pond-summer.webp'},
+  {id:'summer',label:'夏 · 蝉鸣',src:'assets/pond-summer.webp'},
   {id:'autumn',label:'秋 · 残荷',src:'assets/pond-autumn.webp'},
-  {id:'winter',label:'冬 · 枯荷',src:'assets/pond-winter.webp'}
+  {id:'winter',label:'冬 · 静雪',src:'assets/pond-winter.webp'}
 ];
 // 四时面板的三组：四季 / 白昼四时段 / 夜晚四相（「星夜」无月）
-const SEASONS=[['spring','春 · 新荷'],['summer','夏 · 盛荷'],['autumn','秋 · 残荷'],['winter','冬 · 枯荷']];
+const SEASONS=[['spring','春 · 新荷'],['summer','夏 · 蝉鸣'],['autumn','秋 · 残荷'],['winter','冬 · 静雪']];
 const DAY_LABELS=[['dawn','晨曦'],['noon','晌午'],['slant','斜阳'],['dusk','暮色']];
 const MOON_OPTIONS=[['new','新月'],['quarter','弦月'],['full','满月'],['none','星夜']];
 // 竖排诗句库：tags 为应景情境（天气/季节），空数组表示通用；切换天气或季节时在应景+通用句中随机。
@@ -70,7 +71,7 @@ function readSettings(src){const hadFollow=typeof src.followNow==='boolean';for(
   if(['high','eco'].includes(src.quality))settings.quality=src.quality;
   if(['new','quarter','full','none'].includes(src.moonPhase))settings.moonPhase=src.moonPhase;
   if(['dawn','noon','slant','dusk'].includes(src.dayPhase))settings.dayPhase=src.dayPhase;
-  const l=src.location;if(l&&typeof l.name==='string'&&Number.isFinite(l.latitude)&&Number.isFinite(l.longitude))settings.location={name:l.name.slice(0,80),latitude:clamp(l.latitude,-90,90),longitude:clamp(l.longitude,-180,180)};
+  const l=src.location;if(l&&typeof l.name==='string'&&Number.isFinite(l.latitude)&&Number.isFinite(l.longitude))settings.location={name:l.name.slice(0,80),province:typeof l.province==='string'?l.province.slice(0,80):'',latitude:clamp(l.latitude,-90,90),longitude:clamp(l.longitude,-180,180)};
   if(Number.isFinite(src.nowOffset))settings.nowOffset=clamp(src.nowOffset,-18*3600,18*3600);
   if(typeof src.nowAt==='string')settings.nowAt=src.nowAt.slice(0,40);
   const ns=src.nowSun;if(ns&&Number.isFinite(ns.sunrise)&&Number.isFinite(ns.sunset))settings.nowSun={sunrise:clamp(ns.sunrise,0,1440),sunset:clamp(ns.sunset,0,1440)};
@@ -203,7 +204,11 @@ function nowLocal(){const offset=Number.isFinite(settings.nowOffset)?settings.no
 function nowSummary(){const local=nowLocal(),place=settings.location?.name||'未选城市',temp=weatherData&&Number.isFinite(weatherData.temperature_2m)?`${Math.round(weatherData.temperature_2m)}°C`:'';return `${PondNow.dateOf(local)} · ${PondNow.clockOf(local)} · ${place}${temp?' · '+temp:''}`;}
 function nowSettingText(){const season=PondNow.SEASON_NAMES[settings.background]||'春',weatherLabels={sunny:'晴空',cloudy:'多云',rain:'下雨',snow:'落雪'};const phase=settings.night?`夜 · ${PondScene.MOON_LABELS[settings.moonPhase]||'满月'}`:`昼 · ${(DAY_LABELS.find(([v])=>v===settings.dayPhase)||['noon','晌午'])[1]}`;return `${season} · ${phase} · ${weatherLabels[settings.weather]||'晴空'}`;}
 // 只在真正变化时才动手，避免每分钟重排一次画面。
-function applyNow(){if(!settings.followNow)return false;const local=nowLocal(),season=PondNow.seasonOf(local),moon=PondNow.moonPhaseOf(Date.now()),sun=settings.nowSun||null,{night,phase}=PondNow.phaseOf(PondNow.minutesOf(local),sun?.sunrise,sun?.sunset);let changed=false;if(settings.background!==season){settings.background=season;applyBackground(true);changed=true;}if(settings.night!==night){settings.night=night;slowTone();resize();changed=true;}if(!night&&phase&&settings.dayPhase!==phase){settings.dayPhase=phase;slowTone();changed=true;}if(settings.moonPhase!==moon){settings.moonPhase=moon;changed=true;}
+function applyNow(){if(!settings.followNow)return false;const local=nowLocal(),moon=PondNow.moonPhaseOf(Date.now()),sun=settings.nowSun||null,{night,phase}=PondNow.phaseOf(PondNow.minutesOf(local),sun?.sunrise,sun?.sunset);
+  // 季节按城市气候带（热带全年盛夏、寒温带冬季拉长、南半球翻转）；实测气温 ≥18°C 时暖冬不出冬景。
+  let season=PondNow.seasonFor(local,settings.location?.latitude);
+  if(season==='winter'&&weatherData&&Number.isFinite(weatherData.temperature_2m)&&weatherData.temperature_2m>=18)season='autumn';
+  let changed=false;if(settings.background!==season){settings.background=season;applyBackground(true);changed=true;}if(settings.night!==night){settings.night=night;slowTone();resize();changed=true;}if(!night&&phase&&settings.dayPhase!==phase){settings.dayPhase=phase;slowTone();changed=true;}if(settings.moonPhase!==moon){settings.moonPhase=moon;changed=true;}
     if(changed){applyWeather();pickVerse(false);persist();renderDailyQuote();if(activePanel==='weather')renderWeather();}return changed;}
 function stopFollowing(silent){if(!settings.followNow&&!settings.autoWeather)return;settings.followNow=false;settings.autoWeather=false;weatherRequest++;if(!silent)toast('已切换为手动四时');}
 // 定位只当加分项：拿不到就留在手填城市，绝不挡住「此刻此地」。
@@ -300,15 +305,23 @@ function clockTick(){
   }
 }
 // 池面此刻的「模拟四时」：季节、昼夜/月相、天象，不含真实日期时间。
-// 节气只当一层文案/色调：四个季节与昼夜仍由 now.js 的四立和时段决定，不另切季。
+// 节气只在当天亮相（完整卡）、前一天给预告，其余日子隐藏；四个季节与昼夜仍由气候带和时段决定。
 function renderSolarTerm(){
-  const local=nowLocal(),term=PondNow.termAt(local),next=PondNow.nextTermAt(local);
+  const local=nowLocal(),{mode,term,next}=PondNow.termDisplay(local);
+  document.body.classList.toggle('term-day',mode==='term');
   const top=$('#solar-term');
-  if(top){top.textContent=`${term.name} · ${term.copy}`;top.title=term.today?`今日${term.name}`:`当前节气：${term.name}`;}
-  document.body.classList.toggle('term-day',term.today);
+  if(top){
+    top.hidden=mode==='none';
+    if(mode==='term'){top.textContent=`${term.name} · ${term.copy}`;top.title=`今日${term.name}`;}
+    if(mode==='eve'){top.textContent=`明日 · ${next.name}`;top.title=`明日进入${next.name}`;}
+  }
   const box=$('#solar-panel');if(!box)return;
-  const chips=PondNow.SOLAR_TERMS.map(t=>`<span class="solar-chip ${t.name===term.name?'current':''}" title="${t.m}月${t.d}日 · ${t.copy}">${t.name}</span>`).join('');
-  box.innerHTML=`<div class="solar-card"><div class="solar-head"><strong>${term.name}</strong><span>${term.today?'今日':'当前节气'}</span></div><p>${term.copy}</p><small>${term.m}月${term.d}日 · 下一节气 ${next.name} · ${next.m}月${next.d}日 · ${next.daysAway} 天后</small></div><div class="solar-grid" aria-label="二十四节气">${chips}</div>`;
+  const head=$('#solar-head');
+  box.hidden=mode==='none';if(head)head.hidden=mode==='none';
+  if(mode==='none'){box.innerHTML='';return;}
+  box.innerHTML=mode==='term'
+    ?`<div class="solar-card"><div class="solar-head"><strong>${term.name}</strong><span>今日</span></div><p>${term.copy}</p><small>${term.m}月${term.d}日 · 下一节气 ${next.name} · ${next.m}月${next.d}日 · ${next.daysAway} 天后</small></div>`
+    :`<div class="solar-card"><div class="solar-head"><strong>${next.name}</strong><span>明日</span></div><p>${next.copy}</p><small>${next.m}月${next.d}日 · 明天进入${next.name}</small></div>`;
 }
 function tickClockAligned(){clockTick();setTimeout(tickClockAligned,1012-(Date.now()%1000));}   // 每次重新对齐到整秒，长时间挂机不漂
 tickClockAligned();document.addEventListener('visibilitychange',()=>{if(!document.hidden)clockTick();});applyWeather();renderDailyQuote();
@@ -343,11 +356,11 @@ function renderWeather(){
   const dayTabs=DAY_LABELS.map(([v,n])=>`<button class="tab ${!settings.night&&settings.dayPhase===v?'selected':''}" data-dayphase="${v}" aria-pressed="${!settings.night&&settings.dayPhase===v}">${n}</button>`).join('');
   const moonTabs=MOON_OPTIONS.map(([v,n])=>`<button class="tab ${settings.night&&settings.moonPhase===v?'selected':''}" data-moonphase="${v}" aria-pressed="${settings.night&&settings.moonPhase===v}">${n}</button>`).join('');
   const weatherTabs=[['sunny','晴','sun'],['cloudy','云','cloudy'],['rain','雨','rain'],['snow','雪','snow']].map(([v,n,i])=>`<button class="weather-option ${settings.weather===v?'selected':''}" data-weather="${v}" aria-pressed="${settings.weather===v}">${icon(i)}<span>${n}</span></button>`).join('');
-  const cityName=settings.location?settings.location.name:'未选城市';
-  const card=`<section class="now-card" id="now-card"><div class="now-head"><div class="now-title">此刻此地<span>HERE AND NOW</span></div><label class="now-switch"><input id="follow-now" type="checkbox" aria-label="自动获取" ${settings.followNow?'checked':''}/><span>自动获取</span></label></div><p class="now-line" id="now-line">${esc(nowSummary())}</p><p class="now-set" id="now-set">${settings.followNow?nowSettingText():'手动调节，四时随心'}</p>${settings.followNow?'<button id="take-over" class="secondary now-take" type="button">手动接管</button>':''}<div class="now-city"><div class="now-city-line"><span>城市</span><strong id="now-city-name">${esc(cityName)}</strong>${settings.location?'<button id="city-change" class="secondary now-city-btn" type="button">换城市</button>':''}</div><form id="city-form" class="form-row now-city-form" ${settings.location?'hidden':''}><input id="city-input" aria-label="城市名称" type="text" maxlength="80" placeholder="输入城市，如北京、杭州、Shanghai"/><button class="secondary" type="submit">查询</button></form><div id="city-results" class="city-results" aria-live="polite"></div><p class="small-note">${settings.location?'换个城市看别处的池塘；时间按那座城市的时区算。':'定位不可用时，直接填城市即可。'}</p></div></section>`;
+  const cityPlace=settings.location,cityName=cityPlace?cityLabel(cityPlace):'未选城市';
+  const card=`<section class="now-card" id="now-card"><div class="now-head"><div class="now-title">此刻此地<span>HERE AND NOW</span></div><label class="now-switch"><input id="follow-now" type="checkbox" aria-label="跟随实时天气" ${settings.followNow?'checked':''}/><span>跟随实时天气</span></label></div><p class="now-line" id="now-line">${esc(nowSummary())}</p><p class="now-set" id="now-set">${settings.followNow?nowSettingText():'手动调节，四时随心'}</p>${settings.followNow?'<button id="take-over" class="secondary now-take" type="button">手动设定</button>':''}<div class="now-city"><div class="now-city-line"><span>城市</span><strong id="now-city-name">${esc(cityName)}</strong>${settings.location?'<button id="city-change" class="secondary now-city-btn" type="button">换城市</button>':''}</div><form id="city-form" class="form-row now-city-form" ${settings.location?'hidden':''}><input id="city-input" aria-label="城市名称" type="text" maxlength="80" placeholder="输入城市，如北京、杭州、Shanghai"/><button class="secondary" type="submit">查询</button></form><div id="city-results" class="city-results" aria-live="polite"></div><p class="small-note">${settings.location?'换个城市看别处的池塘；时间按那座城市的时区算。':'定位不可用时，直接填城市即可。'}</p></div></section>`;
   const groups=`<div id="manual-groups" ${settings.followNow?'hidden':''}><h3>四季</h3><div class="tabs">${seasonTabs}</div><h3>昼夜</h3><div class="seg" role="group" aria-label="昼与夜"><button class="seg-btn ${settings.night?'':'selected'}" data-daynight="day" aria-pressed="${!settings.night}">昼 · 四时</button><button class="seg-btn ${settings.night?'selected':''}" data-daynight="night" aria-pressed="${settings.night}">夜 · 四相</button></div><div class="tabs" id="day-tabs" ${settings.night?'hidden':''}>${dayTabs}</div><div class="tabs" id="night-tabs" ${settings.night?'':'hidden'}>${moonTabs}</div><p class="small-note" style="margin:9px 0 0">选夜晚会自动放慢鱼、走节能画质。</p><h3>天象</h3><div class="weather-options">${weatherTabs}</div><div class="setting-row"><div>雨量<small id="rain-note">${rainLabel()} · 下雨时生效</small></div><input id="rain-amount" type="range" aria-label="雨量" min="0" max="1" step="0.05" value="${settings.rainAmount}"/></div><div class="setting-row"><div>雪量<small id="snow-note">${snowLabel()} · 落雪时生效，荷叶上会渐渐积雪</small></div><input id="snow-amount" type="range" aria-label="雪量" min="0" max="1" step="0.05" value="${settings.snowAmount}"/></div></div>`;
-  const solar=`<h3>节气 <span class="small-note">只作当天文案与色调，不切季</span></h3><div id="solar-panel"></div>`;
-  $('#panel-content').innerHTML=`<p class="description">四时流转：换个季节，换段日光，或者让夜色落下。</p>${card}${groups}${solar}<div class="weather-info" id="weather-info"></div><p class="dialog-footer">城市查询仅发送城市名称，天气与日出日落使用所选城市坐标。<br>天气数据由 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 提供，无需 API 密钥。</p>`;
+  const solar=`<h3 id="solar-head">节气 <span class="small-note">节气当天在此亮相，前一日有预告</span></h3><div id="solar-panel"></div>`;
+  $('#panel-content').innerHTML=`<p class="description">四时流转：换个季节，换段日光，或者让夜色落下。</p>${card}${groups}${solar}<div class="weather-info" id="weather-info"></div><p class="dialog-footer">城市查询仅发送城市名称：中国城市用内置坐标表离线匹配，境外城市才联网。<br>天气与日出日落使用所选城市坐标，数据由 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 提供，无需 API 密钥。</p>`;
   updateWeatherInfo();
   renderSolarTerm();
   const redraw=()=>{slowTone();resize();applyWeather();pickVerse(false);persist();renderWeather();};
@@ -374,11 +387,67 @@ function updateWeatherInfo(){const box=$('#weather-info');if(!box)return;if(!set
   if(weatherData&&Number.isFinite(weatherData.temperature_2m))parts.push(`${Math.round(weatherData.temperature_2m)}°C`);
   if(weatherData&&Number.isFinite(weatherData.wind_speed_10m))parts.push(`风速 ${weatherData.wind_speed_10m} km/h`);
   if(Number.isFinite(settings.nowOffset)){const mins=Math.round(settings.nowOffset/60),sign=mins<0?'-':'+',abs=Math.abs(mins);parts.push(`当地 UTC${sign}${String(Math.floor(abs/60)).padStart(2,'0')}:${String(abs%60).padStart(2,'0')}`);}
-  parts.push(settings.followNow?'正在联动此刻此地':'未开启联动');
+  parts.push(settings.followNow?'正在跟随实时天气':'未开启跟随');
   if(settings.followNow&&settings.nowAt){const at=new Date(settings.nowAt);if(Date.now()-at.getTime()>20*60*1000)parts.push(`沿用 ${String(at.getHours()).padStart(2,'0')}:${String(at.getMinutes()).padStart(2,'0')} 的快照`);}
   box.textContent=parts.join(' · ');}
-async function searchCity(e){e.preventDefault();const query=$('#city-input').value.trim();if(!query)return;const results=$('#city-results'),button=$('#city-form button');citySearchController?.abort();const controller=new AbortController();citySearchController=controller;const timeout=setTimeout(()=>controller.abort(),12000);button.disabled=true;button.textContent='查询中';results.textContent='正在寻找城市…';try{const response=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=zh&format=json`,{signal:controller.signal});if(!response.ok)throw Error('network');const data=await response.json();if(!results.isConnected)return;results.replaceChildren();if(!data.results?.length){results.textContent='没有找到这个城市，试试城市拼音或英文名称。';return;}for(const place of data.results){const b=document.createElement('button');b.className='city-result';b.textContent=`${place.name} · ${place.admin1||''} ${place.country||''}`;b.addEventListener('click',()=>{settings.location={name:place.name,latitude:place.latitude,longitude:place.longitude};settings.autoWeather=true;settings.followNow=true;weatherData=null;persist();fetchWeather();applyNow();applyWeather();renderWeather();});results.append(b);}}catch{if(results.isConnected)results.textContent='城市查询失败，请检查网络后重试。仍可使用上方的手动天气。';}finally{clearTimeout(timeout);if(button.isConnected){button.disabled=false;button.textContent='查询';}}}
-async function fetchWeather(){if(!settings.autoWeather||!settings.location)return;const request=++weatherRequest,location={...settings.location};try{const response=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m,weather_code,wind_speed_10m,precipitation,snowfall&daily=sunrise,sunset&timezone=auto`,{signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('network');const data=await response.json();if(request!==weatherRequest||!settings.autoWeather)return;if(!Number.isFinite(data.current?.temperature_2m)||!Number.isFinite(data.current?.weather_code))throw Error('data');weatherData=data.current;settings.weather=weatherFromCode(weatherData.weather_code);if(Number.isFinite(data.utc_offset_seconds))settings.nowOffset=data.utc_offset_seconds;const sun=PondNow.sunMinutes(data.daily);if(sun)settings.nowSun=sun;settings.nowAt=new Date().toISOString();if(settings.weather==='rain'&&Number.isFinite(weatherData.precipitation))settings.rainAmount=clamp(.15+weatherData.precipitation/8,.15,1);if(settings.weather==='snow'&&Number.isFinite(weatherData.snowfall))settings.snowAmount=clamp(.2+weatherData.snowfall/1.5,.2,1);applyNow();applyWeather();persist();if(activePanel==='weather')renderWeather();}catch{if(request!==weatherRequest)return;if(activePanel==='weather'&&$('#weather-info'))$('#weather-info').textContent='天气服务暂时无法连接，已保留当前池塘四时，可稍后重试。';toast('实时天气暂不可用，已保留当前天气');}}
+async function searchCity(e){
+  e.preventDefault();
+  const results=$('#city-results'),button=$('#city-form button'),query=$('#city-input').value.trim();
+  if(!query)return;
+  citySearchController?.abort();
+  const controller=new AbortController();citySearchController=controller;
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  button.disabled=true;button.textContent='查询中';results.textContent='正在寻找城市…';
+  try{
+    // 境内地名先查内置表：命中就不联网，也避免同名村庄顶掉真城市。
+    const engine=typeof PondCities!=='undefined'?PondCities:null;
+    const local=engine?engine.search(query,[],6):[];
+    if(local.some(place=>place.score>=80)){if(citySearchController===controller&&results.isConnected)renderCityResults(results,local);return;}
+    const names=/市$/.test(query)?[query]:[query,query+'市'];
+    const lists=await Promise.all(names.map(name=>geocodeCity(name,controller.signal)));
+    if(citySearchController!==controller)return;
+    if(lists.every(list=>list===null))throw Error('network');
+    if(!results.isConnected)return;
+    const remote=lists.filter(Boolean).flat();
+    renderCityResults(results,engine?engine.search(query,remote,6):remote.map(place=>({name:place.name,short:place.name,province:place.admin1||'',country:place.country||'',latitude:place.latitude,longitude:place.longitude})));
+  }catch{
+    if(citySearchController===controller&&results.isConnected)results.textContent='城市查询失败，请检查网络后重试。仍可使用上方的手动天气。';
+  }finally{
+    clearTimeout(timeout);
+    if(citySearchController===controller){citySearchController=null;if(button.isConnected){button.disabled=false;button.textContent='查询';}}
+  }
+}
+async function geocodeCity(name,signal){
+  try{
+    const response=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(name)+'&count=8&language=zh&format=json',{signal});
+    if(!response.ok)throw Error('network');
+    const data=await response.json();
+    return Array.isArray(data.results)?data.results:[];
+  }catch{return null;}
+}
+function cityLabel(place){
+  if(typeof PondCities!=='undefined')return PondCities.label(place);
+  const name=place.short||place.name||'';
+  return [name,place.province,place.country==='中国'?'':place.country].filter(Boolean).join(' · ');
+}
+function renderCityResults(box,list){
+  box.replaceChildren();
+  if(!list.length){box.textContent='没有找到这个城市：中国城市直接输中文（如汉中）；境外城市试试英文名（如 Tokyo）。';return;}
+  for(const place of list){
+    const b=document.createElement('button');
+    b.type='button';b.className='city-result';b.textContent=cityLabel(place);
+    b.addEventListener('click',()=>chooseCity(place));
+    box.append(b);
+  }
+}
+function chooseCity(place){
+  settings.location={name:place.short||place.name,province:place.province||'',latitude:place.latitude,longitude:place.longitude};
+  settings.autoWeather=true;settings.followNow=true;weatherData=null;persist();fetchWeather();applyNow();applyWeather();renderWeather();
+}
+async function fetchWeather(){if(!settings.autoWeather||!settings.location)return;const request=++weatherRequest,location={...settings.location};try{const response=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m,weather_code,wind_speed_10m,precipitation,snowfall&daily=sunrise,sunset&timezone=auto`,{signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('network');const data=await response.json();if(request!==weatherRequest||!settings.autoWeather)return;if(!Number.isFinite(data.current?.temperature_2m)||!Number.isFinite(data.current?.weather_code))throw Error('data');weatherData=data.current;settings.weather=weatherFromCode(weatherData.weather_code);
+    // 气温不够低时雪落地成雨：海南等地若上游数据异常报雪，按温度纠偏。
+    if(settings.weather==='snow'&&Number.isFinite(weatherData.temperature_2m)&&weatherData.temperature_2m>=2)settings.weather='rain';
+    if(Number.isFinite(data.utc_offset_seconds))settings.nowOffset=data.utc_offset_seconds;const sun=PondNow.sunMinutes(data.daily);if(sun)settings.nowSun=sun;settings.nowAt=new Date().toISOString();if(settings.weather==='rain'&&Number.isFinite(weatherData.precipitation))settings.rainAmount=clamp(.15+weatherData.precipitation/8,.15,1);if(settings.weather==='snow'&&Number.isFinite(weatherData.snowfall))settings.snowAmount=clamp(.2+weatherData.snowfall/1.5,.2,1);applyNow();applyWeather();persist();if(activePanel==='weather')renderWeather();}catch{if(request!==weatherRequest)return;if(activePanel==='weather'&&$('#weather-info'))$('#weather-info').textContent='天气服务暂时无法连接，已保留当前池塘四时，可稍后重试。';toast('实时天气暂不可用，已保留当前天气');}}
 setInterval(fetchWeather,15*60*1000);if(settings.autoWeather)fetchWeather();
 // 每一分钟校一次「此刻」：只有时段、月相或季节真的变了才动画面。
 setInterval(()=>{if(settings.followNow)applyNow();},60*1000);
@@ -404,6 +473,9 @@ function setPausedState(value){paused=!!value;last=0;if(sound.context&&sound.act
 window.pondControl={
   set(o={}){const nightWas=settings.night;if(typeof o.night==='boolean'||o.dayPhase!==undefined||o.moonPhase!==undefined)slowTone();if(['sunny','cloudy','rain','snow'].includes(o.weather)){stopFollowing(true);settings.weather=o.weather;weatherRequest++;}if(typeof o.night==='boolean'){stopFollowing(true);settings.night=o.night;}if(['new','quarter','full','none'].includes(o.moonPhase)){stopFollowing(true);settings.moonPhase=o.moonPhase;}if(['dawn','noon','slant','dusk'].includes(o.dayPhase)){stopFollowing(true);settings.dayPhase=o.dayPhase;}if(SEASONS.some(([id])=>id===o.season)){stopFollowing(true);settings.background=o.season;applyBackground(true);}if(typeof o.soundOn==='boolean'){settings.soundOn=o.soundOn;syncSound();}if(settings.night!==nightWas)resize();applyWeather();pickVerse(false);persist();if(activePanel==='weather')renderWeather();return this.state();},
   pause(value){setPausedState(value);return this.state();},
+  // 宿主（Windows 托盘）直接打开某个面板：fish / weather / settings
+  open(panel){if(['fish','weather','settings'].includes(panel))openPanel(panel);return activePanel;},
+  close(){if(dialog.open)dialog.close();return '';},
   state(){return{weather:settings.weather,night:settings.night,moonPhase:settings.moonPhase,dayPhase:settings.dayPhase,season:settings.background,autoWeather:settings.autoWeather,autoNow:settings.followNow,nowAt:settings.nowAt,nowOffset:settings.nowOffset,soundOn:sound.active,paused,fish:simulation.fish.length,queue:queue.length,fry:simulation.fish.filter(f=>f.fry).length};}
 };
 // A tap on the live wallpaper (CSS px): food while there is room for more, otherwise just a ripple that stirs the koi.

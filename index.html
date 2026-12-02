@@ -20,18 +20,19 @@
   <meta property="og:image:height" content="360" />
   <meta property="og:locale" content="zh_CN" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="stylesheet" href="style.css?v=128" />
-  <script src="core.js?v=128" defer></script>
-  <script src="art.js?v=128" defer></script>
-  <script src="gl.js?v=128" defer></script>
-  <script src="scene.js?v=128" defer></script>
-  <script src="now.js?v=128" defer></script>
-  <script src="audio.js?v=128" defer></script>
+  <link rel="stylesheet" href="style.css?v=130" />
+  <script src="core.js?v=130" defer></script>
+  <script src="art.js?v=130" defer></script>
+  <script src="gl.js?v=130" defer></script>
+  <script src="scene.js?v=130" defer></script>
+  <script src="now.js?v=130" defer></script>
+  <script src="cities.js?v=130" defer></script>
+  <script src="audio.js?v=130" defer></script>
   <script>
     // Only a file:// page needs the embedded backdrop: there the external WebP would taint the canvas/WebGL texture.
-    if (location.protocol === 'file:') document.write('<script src="assets/pond-data.js?v=128" defer><\/script>');
+    if (location.protocol === 'file:') document.write('<script src="assets/pond-data.js?v=130" defer><\/script>');
   </script>
-  <script src="app.js?v=128" defer></script>
+  <script src="app.js?v=130" defer></script>
   <script>
     // 只在托管站点注册离线缓存；Windows 的 pond.local 与 file:// 直开不启用它。
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !location.hostname.endsWith('.local')) {
@@ -50,7 +51,7 @@
       <span class="seal" aria-hidden="true">观</span>
       <div><h1>半亩方塘</h1><p>A LITTLE POND, A QUIET MIND</p></div>
     </header>
-    <aside class="weather-float ui" id="weather-float" hidden aria-label="时间与天气">
+    <aside class="weather-float ui" id="weather-float" hidden aria-label="四时四季">
       <div class="wf-main">
         <time id="clock" class="wf-clock"><span class="fc-d">0</span><span class="fc-d">0</span><span class="fc-sep">:</span><span class="fc-d">0</span><span class="fc-d">0</span></time>
         <div class="wf-dates">
@@ -59,7 +60,7 @@
           <div id="solar-term"></div>
         </div>
         <div class="wf-weather"><span id="weather-symbol"></span><span id="temperature"></span></div>
-        <button class="wf-gear icon-button" id="wf-gear" type="button" data-panel="settings" aria-label="池塘设置" data-icon="sliders"></button>
+        <button class="wf-gear icon-button" id="wf-gear" type="button" data-panel="weather" aria-label="四时设置：四季、昼夜、天象与位置" data-icon="season"></button>
       </div>
       <button class="daily-quote" id="daily-quote" type="button" aria-label="每日寄语，点击换一句"><span id="daily-quote-text">今日 · 心闲池自静</span></button>
       <div class="wf-foot">

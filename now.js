@@ -54,6 +54,41 @@
     return season;
   }
 
+  // 气候带：按纬度划分。北回归线以南是热带（海口 12 月也有 20°C，不该有苦寒冬景）；
+  // 长江流域一带是亚热带；华北西北属温带；漠河一线属寒温带。南半球取绝对值共用同一套纬度带。
+  function climateZoneOf(latitude) {
+    const lat = Math.abs(Number(latitude));
+    if (!Number.isFinite(lat)) return 'temperate';
+    if (lat <= 23.5) return 'tropical';
+    if (lat <= 34) return 'subtropical';
+    if (lat <= 48) return 'temperate';
+    return 'frigid';
+  }
+
+  // 季节判定：南半球月份平移六个月翻转季节；热带全年盛夏（忠于事实，不出冬景）；
+  // 寒温带冬季拉长为寒露（10/8）到惊蛰前（3/5）；其余按四立节气。
+  function seasonFor(local, latitude) {
+    const zone = climateZoneOf(latitude);
+    let month = local.getUTCMonth() + 1;
+    const day = local.getUTCDate();
+    if (Number(latitude) < 0) { month += 6; if (month > 12) month -= 12; }
+    if (zone === 'tropical') return 'summer';
+    if (zone === 'frigid') {
+      const md = month * 100 + day;
+      if (md >= 1008 || md < 305) return 'winter';
+    }
+    let season = 'winter';
+    for (const [m, d, id] of SEASON_STARTS) if (month > m || (month === m && day >= d)) season = id;
+    return season;
+  }
+
+  // 节气显示三态：节气日当天展示完整卡（term）；前一天给出预告（eve）；其余日期隐藏（none）。
+  function termDisplay(local) {
+    const term = termAt(local), next = nextTermAt(local);
+    const mode = term.today ? 'term' : next.daysAway === 1 ? 'eve' : 'none';
+    return { mode, term, next };
+  }
+
   function minutesOf(local) { return local.getUTCHours() * 60 + local.getUTCMinutes() + local.getUTCSeconds() / 60; }
 
   function clockOf(local) { return `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`; }
@@ -146,5 +181,5 @@
     return 'full';
   }
 
-  root.PondNow = { seasonOf, minutesOf, clockOf, dateOf, dateKey, sunMinutes, phaseOf, moonPhaseOf, termAt, nextTermAt, dailyQuoteAt, SOLAR_TERMS, DAILY_QUOTES, SEASON_NAMES, SEASON_STARTS, SYNODIC_DAYS };
+  root.PondNow = { seasonOf, seasonFor, climateZoneOf, termDisplay, minutesOf, clockOf, dateOf, dateKey, sunMinutes, phaseOf, moonPhaseOf, termAt, nextTermAt, dailyQuoteAt, SOLAR_TERMS, DAILY_QUOTES, SEASON_NAMES, SEASON_STARTS, SYNODIC_DAYS };
 })(typeof window !== 'undefined' ? window : globalThis);
