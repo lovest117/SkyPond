@@ -17,7 +17,12 @@ namespace SkyPond
 {
     internal sealed class PondApp : ApplicationContext
     {
-        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "SkyPond";
+        internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "SkyPond";
+        // 任务管理器「启动应用」的批准状态：Run 里有值但这里被标成 03 时，等于被系统禁用，托盘不能再显示勾选。
+        internal const string ApprovedRunKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+        internal const string ApprovedFolderKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
+        // v1.0.0 旧值名：只做提示，绝不静默删除（F2）。
+        internal const string OldRunName = "BichiKoiPond";
         private readonly List<WallpaperForm> walls = new List<WallpaperForm>();
         private readonly NotifyIcon tray = new NotifyIcon();
         private ToolStripMenuItem soundItem;
@@ -68,6 +73,8 @@ namespace SkyPond
             // Always leave a readable record first: if this machine cannot put a window into the desktop, the log has
             // to say what the desktop looked like, even when the person cannot get the interactive window open.
             Diagnostics.Write("===== 启动 =====\r\n" + Diagnostics.EnvironmentReport());
+            RepairStartupPath();
+            CheckStartupHealth();
 
             bool elevated = Native.IsElevated(), shellElevated = Native.IsShellElevated();
             if (elevated != shellElevated)
@@ -324,7 +331,13 @@ namespace SkyPond
             menu.Items.Add(soundItem);
             menu.Items.Add("重载桌面壁纸", null, (s, e) => Rebuild(0));
             menu.Items.Add("诊断日志…", null, (s, e) => new DiagnosticsForm().ShowDialog());
-            var startup = new ToolStripMenuItem("开机时启动", null, (s, e) => SetStartup(!IsStartup()));
+            ToolStripMenuItem startup = null;
+            startup = new ToolStripMenuItem("开机时启动", null, (s, e) =>
+            {
+                // 勾选=真正会生效；未注册或被系统禁用时点击都是「重新启用」，只有已启用时点击才关闭。
+                SetStartup(IsStartup() != StartupState.Enabled);
+                RefreshStartupItem(startup);
+            });
             menu.Items.Add(startup);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("退出半亩方塘", null, (s, e) => Quit());
@@ -333,7 +346,7 @@ namespace SkyPond
                 foreach (ToolStripItem i in seasonMenu.DropDownItems) if (i is ToolStripMenuItem mi && mi.Tag is string v) mi.Checked = v == season;
                 foreach (ToolStripItem i in weatherMenu.DropDownItems) if (i is ToolStripMenuItem mi && mi.Tag is string v) mi.Checked = v == weather;
                 foreach (ToolStripItem i in lightMenu.DropDownItems) if (i is ToolStripMenuItem mi && mi.Tag is bool n) mi.Checked = n == night;
-                pause.Checked = userPaused; startup.Checked = IsStartup(); soundItem.Checked = soundOn;
+                pause.Checked = userPaused; RefreshStartupItem(startup); soundItem.Checked = soundOn;
             };
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += (s, e) => OpenWindow();
@@ -362,17 +375,75 @@ namespace SkyPond
             finally { opening = false; }
         }
 
-        private static bool IsStartup()
+        // 三态：未注册（Run 里没有值）/ 已启用（Run 有值且批准状态为启用或无批准记录）/ 被系统禁用（Run 有值但 StartupApproved 标为禁用）。
+        private static StartupState IsStartup() => Startup.ReadState();
+
+        // 托盘菜单文案与勾选：只有「已启用」才打勾；被任务管理器禁用时把原因写进菜单项，让人一眼看懂。
+        private void RefreshStartupItem(ToolStripMenuItem item)
         {
-            using (var key = Registry.CurrentUser.OpenSubKey(RunKey)) return key?.GetValue(RunName) != null;
+            var state = IsStartup();
+            item.Checked = state == StartupState.Enabled;
+            item.Text = state == StartupState.DisabledBySystem
+                ? "开机时启动（已被 Windows 启动项管理禁用，点此重新启用）"
+                : "开机时启动";
         }
 
-        private static void SetStartup(bool on)
+        // F3：写入整体容错。失败只记异常类型与 Message（Diagnostics 会再脱敏），并弹托盘气泡，安全软件拦截时能看见。
+        private void SetStartup(bool on)
         {
-            using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
+            try
             {
-                if (on) key.SetValue(RunName, $"\"{Application.ExecutablePath}\"");
-                else key.DeleteValue(RunName, false);
+                if (on) Startup.Enable();
+                else Startup.Disable();
+                Diagnostics.Write(on ? "开机自启：已写入 Run 与 StartupApproved 启用标记" : "开机自启：已移除 Run 与 StartupApproved 标记");
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Write("开机启动写入失败：" + ex.GetType().Name + "：" + ex.Message);
+                try { tray.ShowBalloonTip(8000, "半亩方塘", "开机启动设置失败，可能被安全软件拦截。可稍后重试，或在任务管理器「启动应用」里检查。", ToolTipIcon.Error); } catch (Exception) { }
+            }
+        }
+
+        // F2：启动时兜底检查旧值名与失效路径，只记录+提示，绝不静默删除注册表值。
+        private void CheckStartupHealth()
+        {
+            try
+            {
+                var snap = Startup.Snapshot();
+                if (snap.State == StartupState.DisabledBySystem)
+                {
+                    Diagnostics.Write("开机自启：Run 项存在，但 StartupApproved 标记为禁用（任务管理器禁用）");
+                    tray.ShowBalloonTip(8000, "半亩方塘", "开机启动被 Windows 启动项管理禁用了。右键锦鲤图标 →「开机时启动」可重新启用。", ToolTipIcon.Warning);
+                }
+                if (snap.OldNamePresent || (snap.RunPresent && !snap.RunTargetExists))
+                {
+                    Diagnostics.Write("开机自启：检测到旧值名或失效目标（仅提示，不自动删除）");
+                    tray.ShowBalloonTip(8000, "半亩方塘", "检测到旧版开机启动项指向已失效路径，可在托盘菜单重新勾选「开机时启动」修复。", ToolTipIcon.Warning);
+                }
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Write("开机自启检查失败：" + ex.GetType().Name + "：" + ex.Message);
+            }
+        }
+
+        // F5：启动时自愈失效的自有 Run 路径。朋友机器的实证：首次在压缩包/临时目录里双击运行、之后把文件夹挪走，
+        // Run 值仍记旧路径，重启时系统找不到 exe 就跳过，但任务管理器「启动应用」不校验路径、仍显示「已启用」。
+        // 检测到失效才改写；改写后再走一次 F1 的 Enable 确保规范项批准为启用；失败（权限/安全软件）走 F3 同款日志+错误气泡。
+        private void RepairStartupPath()
+        {
+            try
+            {
+                var repaired = Startup.RepairStaleRunPaths();
+                if (repaired.Count == 0) return;
+                Startup.Enable();
+                Diagnostics.Write("开机自启自愈完成：已修复 " + string.Join("、", repaired) + "，并确认启用状态");
+                try { tray.ShowBalloonTip(8000, "半亩方塘", "检测到开机启动项指向无效路径，已自动修复。", ToolTipIcon.Info); } catch (Exception) { }
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Write("开机自启自愈失败：" + ex.GetType().Name + "：" + ex.Message);
+                try { tray.ShowBalloonTip(8000, "半亩方塘", "开机启动项自动修复失败，可能被安全软件拦截；可在托盘菜单重新勾选「开机时启动」。", ToolTipIcon.Error); } catch (Exception) { }
             }
         }
 
@@ -388,6 +459,243 @@ namespace SkyPond
             Desktop.Refresh();
             shell.DestroyHandle();
             ExitThread();
+        }
+    }
+
+    internal enum StartupState { Unregistered, Enabled, DisabledBySystem }
+
+    internal sealed class StartupSnapshot
+    {
+        public bool RunPresent, OldNamePresent, RunTargetExists, OldTargetExists;
+        public string RunCommand, OldCommand, ApprovedRun, ApprovedOld;
+        public StartupState State;
+        public List<string> FolderUser = new List<string>();
+        public List<string> FolderCommon = new List<string>();
+        public List<string> ApprovedFolder = new List<string>();
+        public List<string> Tasks = new List<string>();
+    }
+
+    // 开机自启的注册表 / 启动文件夹 / 计划任务读写集中在这里；字节解码、路径提取、目标判定都是不碰 UI 的纯函数，
+    // 与 tests/startup-autostart.test.cjs 里的 Node 同构实现一一对应，便于在没有 Windows 的 Linux 上核对编码与映射。
+    internal static class Startup
+    {
+        // StartupApproved\Run 的 12 字节：首 4 字节为小端标志（2=启用，3=禁用），后 8 字节为 FILETIME（这里写 0）。
+        public static readonly byte[] EnabledBytes = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+        public static readonly byte[] DisabledBytes = { 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+
+        public static string DecodeApproval(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length < 1) return "none";
+            uint flags = bytes.Length >= 4 ? BitConverter.ToUInt32(bytes, 0) : bytes[0];
+            if (flags == 3) return "disabled";
+            if (flags == 2) return "enabled";
+            return "unknown";
+        }
+
+        // Run 值形如 "C:\...\SkyPond.exe"（带引号、无参数）；提取引号内路径，无引号时取第一个空白前的 token。
+        public static string ExtractExePath(string command)
+        {
+            if (string.IsNullOrWhiteSpace(command)) return null;
+            string s = command.Trim();
+            if (s.StartsWith("\""))
+            {
+                int end = s.IndexOf('"', 1);
+                if (end > 1) return s.Substring(1, end - 1);
+            }
+            int sp = s.IndexOfAny(new[] { ' ', '\t' });
+            return sp < 0 ? s : s.Substring(0, sp);
+        }
+
+        public static bool TargetExists(string command)
+        {
+            string path = ExtractExePath(command);
+            return !string.IsNullOrEmpty(path) && File.Exists(path);
+        }
+
+        // F5 纯函数：只做字符串层面的 exe 路径有效性判断（不碰文件系统），便于在无 Windows 的 Node 单测里同构覆盖。
+        public static bool IsPlausibleExePath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            string p = path.Trim();
+            if (p.Length < 4 || p.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return false;
+            if (!p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return false;
+            try { if (!Path.IsPathRooted(p)) return false; } catch { return false; }
+            return true;
+        }
+
+        // F5 纯判定：某个自有 Run 值是否需要自愈。targetExists/currentExists 由调用方用 File.Exists 实测后传入，
+        // 判定本身不碰注册表/文件系统：值非空、旧目标已不存在、当前 exe 路径有效，三者同时成立才改写。
+        public static bool ShouldRepairRunPath(string runCommand, bool targetExists, bool currentExists)
+        {
+            if (string.IsNullOrWhiteSpace(runCommand)) return false;
+            if (targetExists) return false;
+            if (!currentExists) return false;
+            return true;
+        }
+
+        // F5：自愈失效的自有 Run 启动项路径。只遍历 SkyPond 与历史值名 BichiKoiPond 这两个我们自己的值名，
+        // 绝不枚举/触碰其他程序的 Run 值；命中则把该值原地改写为当前 exe 绝对路径（保持「带引号、无参数」写法），
+        // 并为该值名补写与 F1 相同的 02 启用批准字节。返回被修复的值名列表，供调用方再走一次 Enable 与气泡。
+        public static List<string> RepairStaleRunPaths()
+        {
+            var repaired = new List<string>();
+            string currentExe = Application.ExecutablePath;
+            bool currentExists = IsPlausibleExePath(currentExe) && File.Exists(currentExe);
+            string[] ourNames = { PondApp.RunName, PondApp.OldRunName };
+            using (var run = Registry.CurrentUser.OpenSubKey(PondApp.RunKey, true))
+            {
+                if (run == null) return repaired;
+                foreach (string name in ourNames)
+                {
+                    string command = run.GetValue(name) as string;
+                    if (!ShouldRepairRunPath(command, TargetExists(command), currentExists)) continue;
+                    string oldPath = ExtractExePath(command);
+                    run.SetValue(name, "\"" + currentExe + "\"", RegistryValueKind.String);
+                    using (var approved = Registry.CurrentUser.CreateSubKey(PondApp.ApprovedRunKey))
+                        if (approved != null) approved.SetValue(name, EnabledBytes, RegistryValueKind.Binary);
+                    repaired.Add(name);
+                    Diagnostics.Write("开机自启自愈：Run 值 " + name + " 原目标失效（" + (string.IsNullOrEmpty(oldPath) ? "(空)" : oldPath)
+                        + "），已改写为当前程序路径 " + currentExe);
+                }
+            }
+            return repaired;
+        }
+
+        public static StartupState ReadState()
+        {
+            string command = null;
+            using (var run = Registry.CurrentUser.OpenSubKey(PondApp.RunKey))
+                if (run != null) command = run.GetValue(PondApp.RunName) as string;
+            if (string.IsNullOrEmpty(command)) return StartupState.Unregistered;
+            byte[] approved = null;
+            using (var key = Registry.CurrentUser.OpenSubKey(PondApp.ApprovedRunKey))
+                if (key != null) approved = key.GetValue(PondApp.RunName) as byte[];
+            // 没有批准记录时 Windows 默认视为启用；只有明确标成 3 才是被任务管理器禁用。
+            return DecodeApproval(approved) == "disabled" ? StartupState.DisabledBySystem : StartupState.Enabled;
+        }
+
+        // 开启：写 Run（带引号绝对路径、无参数）+ 显式写 StartupApproved 启用字节；键不存在时 CreateSubKey 容错创建。
+        public static void Enable()
+        {
+            using (var run = Registry.CurrentUser.CreateSubKey(PondApp.RunKey))
+            {
+                if (run == null) throw new InvalidOperationException("无法打开 Run 注册表键");
+                run.SetValue(PondApp.RunName, "\"" + Application.ExecutablePath + "\"", RegistryValueKind.String);
+            }
+            using (var approved = Registry.CurrentUser.CreateSubKey(PondApp.ApprovedRunKey))
+            {
+                if (approved == null) throw new InvalidOperationException("无法打开 StartupApproved\\Run 注册表键");
+                approved.SetValue(PondApp.RunName, EnabledBytes, RegistryValueKind.Binary);
+            }
+        }
+
+        // 关闭：删 Run 值，并删对应的批准值（不写 03）。理由：托盘勾选是「注册 / 取消注册」语义，取消时连批准记录
+        // 一起清掉，避免留下 Run 已不存在却仍标「已禁用」的孤儿项；任务管理器里的「禁用」（保留 Run、写 03）由
+        // ReadState 识别为 DisabledBySystem，用户在托盘重新勾选即写回 02 修复。
+        public static void Disable()
+        {
+            using (var run = Registry.CurrentUser.OpenSubKey(PondApp.RunKey, true))
+                if (run != null) run.DeleteValue(PondApp.RunName, false);
+            using (var approved = Registry.CurrentUser.OpenSubKey(PondApp.ApprovedRunKey, true))
+                if (approved != null) approved.DeleteValue(PondApp.RunName, false);
+        }
+
+        public static StartupSnapshot Snapshot()
+        {
+            var snap = new StartupSnapshot { State = ReadState() };
+            using (var run = Registry.CurrentUser.OpenSubKey(PondApp.RunKey))
+            {
+                if (run != null)
+                {
+                    snap.RunCommand = run.GetValue(PondApp.RunName) as string;
+                    snap.OldCommand = run.GetValue(PondApp.OldRunName) as string;
+                }
+            }
+            snap.RunPresent = !string.IsNullOrEmpty(snap.RunCommand);
+            snap.OldNamePresent = !string.IsNullOrEmpty(snap.OldCommand);
+            snap.RunTargetExists = snap.RunPresent && TargetExists(snap.RunCommand);
+            snap.OldTargetExists = snap.OldNamePresent && TargetExists(snap.OldCommand);
+            using (var key = Registry.CurrentUser.OpenSubKey(PondApp.ApprovedRunKey))
+            {
+                if (key != null)
+                {
+                    snap.ApprovedRun = DecodeApproval(key.GetValue(PondApp.RunName) as byte[]);
+                    snap.ApprovedOld = DecodeApproval(key.GetValue(PondApp.OldRunName) as byte[]);
+                }
+            }
+            snap.FolderUser = ListStartupFolder(Environment.GetFolderPath(Environment.SpecialFolder.Startup));
+            snap.FolderCommon = ListStartupFolder(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup));
+            snap.ApprovedFolder = ListApprovedFolder();
+            snap.Tasks = FindScheduledTasks();
+            return snap;
+        }
+
+        private static List<string> ListStartupFolder(string folder)
+        {
+            var hits = new List<string>();
+            string[] files;
+            try { files = Directory.Exists(folder) ? Directory.GetFiles(folder) : new string[0]; }
+            catch { return hits; }
+            foreach (var f in files)
+            {
+                string name = Path.GetFileName(f);
+                if (name.IndexOf("SkyPond", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("BichiKoiPond", StringComparison.OrdinalIgnoreCase) >= 0)
+                    hits.Add(name);
+            }
+            return hits;
+        }
+
+        // StartupApproved\StartupFolder 下的值名是启动文件夹里的快捷方式文件名（如 SkyPond.lnk），逐个解码相关项。
+        private static List<string> ListApprovedFolder()
+        {
+            var hits = new List<string>();
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(PondApp.ApprovedFolderKey))
+                {
+                    if (key == null) return hits;
+                    foreach (var name in key.GetValueNames())
+                    {
+                        if (name.IndexOf("SkyPond", StringComparison.OrdinalIgnoreCase) < 0 &&
+                            name.IndexOf("BichiKoiPond", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        hits.Add(name + "：" + DecodeApproval(key.GetValue(name) as byte[]));
+                    }
+                }
+            }
+            catch { }
+            return hits;
+        }
+
+        // 只读查询计划任务里是否有 SkyPond / BichiKoiPond 相关项；查询失败不影响诊断报告。
+        private static List<string> FindScheduledTasks()
+        {
+            var hits = new List<string>();
+            try
+            {
+                var psi = new ProcessStartInfo("schtasks.exe", "/query /fo csv /nh")
+                {
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    StandardOutputEncoding = System.Text.Encoding.UTF8
+                };
+                using (var p = Process.Start(psi))
+                {
+                    if (p == null) return hits;
+                    string output = p.StandardOutput.ReadToEnd();
+                    if (!p.WaitForExit(5000)) { try { p.Kill(); } catch { } }
+                    foreach (var line in output.Split('\n'))
+                    {
+                        if (line.IndexOf("SkyPond", StringComparison.OrdinalIgnoreCase) < 0 &&
+                            line.IndexOf("BichiKoiPond", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        string name = line.Trim().TrimStart('"').Split('"')[0];
+                        if (!string.IsNullOrWhiteSpace(name)) hits.Add(name);
+                    }
+                }
+            }
+            catch { }
+            return hits;
         }
     }
 

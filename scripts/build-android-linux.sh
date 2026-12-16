@@ -21,6 +21,16 @@ rm -rf assets && mkdir -p assets/assets
 for f in index.html app.js core.js art.js gl.js scene.js now.js cities.js audio.js style.css manifest.json; do cp "$ROOT/$f" assets/; done
 for img in pond.webp pond-spring.webp pond-summer.webp pond-autumn.webp pond-winter.webp; do cp "$ROOT/assets/$img" assets/assets/; done
 cp "$ROOT/assets/pond-data.js" "$ROOT/assets/favicon.svg" "$ROOT/assets/app-icon-192.png" "$ROOT/assets/app-icon-512.png" assets/assets/
+# 1.3.1 第十一轮：品牌卡印章（朱红太极双鲤）静态资源，三端同一份。
+cp "$ROOT/assets/seal.webp" "$ROOT/assets/seal-128.webp" assets/assets/
+# B：锁屏静态预设图仅进安卓包（Windows/Web 白名单不含，天然排除）。
+mkdir -p assets/assets/lockscreen
+for lf in day.webp night.webp day@1264.webp night@1264.webp; do
+  [[ -f "$ROOT/assets/lockscreen/$lf" ]] && cp "$ROOT/assets/lockscreen/$lf" assets/assets/lockscreen/
+done
+# 需求C：品牌卡/竖排诗句/面板标题共用的 Noto Serif SC 静态子集（OFL），三端共用同一字体栈。
+mkdir -p assets/assets/fonts
+cp "$ROOT/assets/fonts/skypond-serif.woff2" "$ROOT/assets/fonts/OFL.txt" assets/assets/fonts/
 
 # Keep the signing key between builds, so a new APK installs over the old one without losing the pond.
 [[ -f build/skypond.keystore ]] && cp build/skypond.keystore "$ROOT/android/.skypond.keystore.keep"

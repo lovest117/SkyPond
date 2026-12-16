@@ -209,14 +209,18 @@
     const isFry=!!f.fry&&fedDates.length<GROW_DAYS;
     return {...defaults,id:typeof f.id==='string'?f.id.slice(0,80):defaults.id,name:f.name.trim().slice(0,12)||defaults.name,palette:Number.isInteger(f.palette)?clamp(f.palette,0,PALETTES.length-1):0,size:isFry?Math.max(MIN_FRY_SIZE,frySize(adultSize,fedDates.length)):adultSize,seed:Number.isFinite(f.seed)?f.seed:defaults.seed,eaten:clamp(Math.floor(Number(f.eaten)||0),0,9999999),adultSize,fry:isFry,fedDates,marks:cleanMarks(f.marks)};
   }
-  function sanitizeSave(data) {
+  // 互动方式归一：只认 'watch'，其余（缺省/旧存档/非法值）一律 'feed'。
+function normalizeInteract(v){return v==='watch'?'watch':'feed';}
+function sanitizeSave(data) {
     if(!data||!Array.isArray(data.fish)||!data.fish.length) return null;
     const fish=data.fish.slice(0,POND_CAP).filter(f=>f&&typeof f.name==='string').map(cleanFish);
     if(!fish.length) return null;
     const queue=Array.isArray(data.queue)?data.queue.slice(0,QUEUE_CAP).filter(q=>q&&typeof q.name==='string').map(q=>({name:q.name.trim().slice(0,12)||'锦鲤',palette:Number.isInteger(q.palette)?clamp(q.palette,0,PALETTES.length-1):0,adultSize:clamp(Number(q.adultSize)||Number(q.size)||.9,.45,1.5),seed:Number.isFinite(q.seed)?q.seed:0,marks:cleanMarks(q.marks)})):[];
-    return {fish,queue,settings:data.settings&&typeof data.settings==='object'?data.settings:{},daily:data.daily};
+    // 互动方式（仅安卓 1.3.1 第十轮）：'feed' 投喂（默认）| 'watch' 观鱼；旧存档缺省或任何非法值一律回落 feed。
+    const interact=normalizeInteract(data.interact);
+    return {fish,queue,settings:data.settings&&typeof data.settings==='object'?data.settings:{},daily:data.daily,interact};
   }
-  const api={PALETTES,SILVER_CARP,fishPalette,createSilverCarpShoal,BODY,randomSeed,weatherFromCode,clamp,wrap,createFish,POND_CAP,QUEUE_CAP,GROW_DAYS,FRY_SCALE,MIN_FRY_SIZE,NIGHT_SLOW,localDayKey,frySize,growthStage,growOnFeed,createFry,queueDrain,updateSpine,fishPose,PondSimulation,sanitizeSave};
+  const api={PALETTES,SILVER_CARP,fishPalette,createSilverCarpShoal,BODY,randomSeed,weatherFromCode,clamp,wrap,createFish,POND_CAP,QUEUE_CAP,GROW_DAYS,FRY_SCALE,MIN_FRY_SIZE,NIGHT_SLOW,localDayKey,frySize,growthStage,growOnFeed,createFry,queueDrain,updateSpine,fishPose,PondSimulation,normalizeInteract,sanitizeSave};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.PondCore=api;
 })(typeof window!=='undefined'?window:globalThis);

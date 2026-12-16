@@ -16,10 +16,10 @@
     <Prefer32Bit>false</Prefer32Bit>
     <!-- 版本号唯一来源是仓库根目录的 version.json：scripts/build-windows.sh 会以 -p:Version 覆盖这里；
          这一行只是没走脚本时的兜底，改版本请改 version.json（node scripts/version.mjs check 会校验）。 -->
-    <Version>1.3.0</Version>
+    <Version>1.3.2</Version>
     <Product>半亩方塘</Product>
     <AssemblyTitle>半亩方塘 · 锦鲤池塘动态壁纸</AssemblyTitle>
-    <Copyright>半亩方塘 · 基于「碧池观鱼」二次创作</Copyright>
+    <Copyright>Copyright © 2026 SkyPond</Copyright>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
@@ -32,6 +32,8 @@
   <!-- The pond itself: the same web files as every other build, served to WebView2 from a web\ folder. -->
   <ItemGroup>
     <Content Include="..\..\index.html;..\..\style.css;..\..\core.js;..\..\art.js;..\..\gl.js;..\..\scene.js;..\..\now.js;..\..\cities.js;..\..\audio.js;..\..\app.js;..\..\manifest.json" Link="web\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\assets\pond.webp;..\..\assets\pond-spring.webp;..\..\assets\pond-summer.webp;..\..\assets\pond-autumn.webp;..\..\assets\pond-winter.webp;..\..\assets\pond-data.js;..\..\assets\favicon.svg;..\..\assets\app-icon-192.png;..\..\assets\app-icon-512.png" Link="web\assets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\pond.webp;..\..\assets\pond-spring.webp;..\..\assets\pond-summer.webp;..\..\assets\pond-autumn.webp;..\..\assets\pond-winter.webp;..\..\assets\pond-data.js;..\..\assets\favicon.svg;..\..\assets\app-icon-192.png;..\..\assets\app-icon-512.png;..\..\assets\seal.webp;..\..\assets\seal-128.webp" Link="web\assets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 需求C：品牌卡/竖排诗句/面板标题共用的 Noto Serif SC 子集（OFL），三端共用；必须保留 fonts 子目录，CSS 按 assets/fonts/ 相对引用。 -->
+    <Content Include="..\..\assets\fonts\skypond-serif.woff2;..\..\assets\fonts\OFL.txt" Link="web\assets\fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

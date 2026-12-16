@@ -104,7 +104,42 @@ namespace SkyPond
             sb.AppendLine("桌面层：");
             sb.Append(Desktop.Report);
             sb.AppendLine();
+            AppendStartupReport(sb);
             return sb.ToString();
+        }
+
+        // F4：开机自启状态段。Run 值与目标存在性、StartupApproved 批准状态、启动文件夹、计划任务一次列全，
+        // 朋友回传日志即可定位「设置后重启没生效」。写入日志时整段仍会经过 Sanitize 脱敏。
+        private static void AppendStartupReport(StringBuilder sb)
+        {
+            sb.AppendLine("开机自启：");
+            StartupSnapshot snap;
+            try { snap = Startup.Snapshot(); }
+            catch (Exception ex)
+            {
+                sb.AppendLine("  读取失败：" + ex.GetType().Name + "：" + ex.Message);
+                return;
+            }
+            sb.AppendLine("  Run\\SkyPond：" + (snap.RunPresent
+                ? "已注册，目标存在=" + (snap.RunTargetExists ? "是" : "否") + "，值=" + snap.RunCommand
+                : "未注册"));
+            sb.AppendLine("  Run\\BichiKoiPond：" + (snap.OldNamePresent
+                ? "存在旧值名，目标存在=" + (snap.OldTargetExists ? "是" : "否") + "，值=" + snap.OldCommand
+                : "无"));
+            sb.AppendLine("  StartupApproved\\Run：SkyPond=" + ApprovalLabel(snap.ApprovedRun)
+                + "；BichiKoiPond=" + ApprovalLabel(snap.ApprovedOld));
+            sb.AppendLine("  StartupApproved\\StartupFolder：" + (snap.ApprovedFolder.Count == 0 ? "无 SkyPond 相关项" : string.Join("；", snap.ApprovedFolder)));
+            sb.AppendLine("  用户启动文件夹：" + (snap.FolderUser.Count == 0 ? "无 SkyPond 项" : string.Join("、", snap.FolderUser)));
+            sb.AppendLine("  公共启动文件夹：" + (snap.FolderCommon.Count == 0 ? "无 SkyPond 项" : string.Join("、", snap.FolderCommon)));
+            sb.AppendLine("  相关计划任务：" + (snap.Tasks.Count == 0 ? "未发现" : string.Join("、", snap.Tasks)));
+        }
+
+        private static string ApprovalLabel(string code)
+        {
+            if (code == "enabled") return "已启用";
+            if (code == "disabled") return "已禁用";
+            if (code == "unknown") return "未知标志";
+            return "无记录（默认启用）";
         }
 
         public static string AppVersion()

@@ -48,8 +48,8 @@
     <div class="vignette" aria-hidden="true"></div>
     <canvas id="labels" aria-hidden="true"></canvas>
     <header class="masthead ui">
-      <span class="seal" aria-hidden="true">观</span>
-      <div><h1>半亩方塘</h1><p>A LITTLE POND, A QUIET MIND</p></div>
+      <img class="seal" src="assets/seal.webp" srcset="assets/seal-128.webp 128w, assets/seal.webp 256w" sizes="(max-width:600px) 30px, 38px" alt="" aria-hidden="true" decoding="async" />
+      <div><h1>半亩方塘</h1><p class="brand-tagline"><span>A SKY POND,</span><span>PEACE OF MIND</span></p></div>
     </header>
     <aside class="weather-float ui" id="weather-float" hidden aria-label="四时四季">
       <div class="wf-main">
@@ -82,6 +82,14 @@
         <button class="dock-button compact" data-panel="settings" aria-label="池塘设置"><span data-icon="sliders"></span></button>
         <button id="zen-button" class="dock-button compact" aria-label="进入沉浸模式"><span data-icon="expand"></span></button>
       </nav>
+      <div class="clock-adjust-wrap" id="clock-adjust-bar" role="toolbar" aria-label="时间位置调整">
+        <span class="clock-adjust-hint" id="clock-layout-state" aria-live="polite"></span>
+        <div class="dock clock-adjust-actions" role="group" aria-label="时间位置操作">
+          <button type="button" id="clock-restore-default" class="dock-button adjust-btn">恢复默认</button>
+          <button type="button" id="clock-set-default" class="dock-button adjust-btn" aria-pressed="false">设为默认</button>
+          <button type="button" id="clock-done" class="dock-button adjust-btn adjust-done active">完成</button>
+        </div>
+      </div>
     </div>
     <button id="exit-zen" class="zen-exit" hidden>退出沉浸 <kbd>Esc</kbd></button>
     <div id="toast" role="status" aria-live="polite"></div>

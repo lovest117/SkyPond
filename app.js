@@ -21,8 +21,223 @@ const ICONS={
 const icon=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]||ICONS.sun}"/></svg>`;
 function icons(root=document){root.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));}
 icons();
+// ===== 安卓时间卡布局：纯函数区（不访问 DOM；tests/clock-position.test.cjs 用 VM 抽取本区核对）=====
+// 1.3.1 定稿存储：{ position:{x,y}|null, defaultPos:{x,y}|null }，x/y 为卡片中心相对视口的归一化比例。
+// 旧版五档字符串（bottom-center/bottom-left/...）、未知值或任何非法结构一律静默退化为内置默认（Dock 正上方底部居中），不做坐标迁移。
+// 底部预留与 style.css 安卓块顶部的 --dock-reserve / --dock-top / --dock-gap / --app-dock-clear 同源同值（无头实测校准）：
+// 手机(≤600)网页 dock 胶囊上沿距视口底 94（底边距20+胶囊高74），宽屏/平板(>600，含800×1280) 81（22+59）；
+// 加 6px 间隙 → App 预留手机 100 / 平板 87。壁纸无网页 dock，dockReserve=60 让给 Launcher 胶囊+手势条（真机待复核）。
+// 卡片顶部下限固定 topMin=2（仅防裁切的极小余量）：时间卡是可自由摆放的卡片，不叠加原生 --safe-top
+// （--safe-top 只给 dock/标题/Toast 等页面控件避让刘海用）；真实挖孔由 avoidCutouts 按 --cutout-* 独立避让。
+// 历史顶部值（壁纸 40 / App 10 / 上一轮 topReserve=8 即 safe-top+8）均已移除，不再保留第二套顶部常量。
+const ANDROID_CLOCK_SAFE={dockReserve:60,dockTopPhone:94,dockTopWide:81,dockGap:6,topMin:2,sideReserve:20,snapPx:24};
+// App 底部预留随视口宽度取对应 dock 胶囊上沿 + 间隙；与 CSS 媒体查询里的 --dock-top 切换保持一致（tests 有漂移守卫）。
+function appDockClearFor(vw){return (vw<=600?ANDROID_CLOCK_SAFE.dockTopPhone:ANDROID_CLOCK_SAFE.dockTopWide)+ANDROID_CLOCK_SAFE.dockGap;}
+function defaultClockLayout(){return {position:null,defaultPos:null};}
+function isFinitePoint(p){return !!p&&typeof p==='object'&&Number.isFinite(p.x)&&Number.isFinite(p.y);}
+function clamp01(v){return Math.min(1,Math.max(0,v));}
+function normalizePoint(p){return isFinitePoint(p)?{x:clamp01(p.x),y:clamp01(p.y)}:null;}
+function normalizeClockLayout(raw){
+  const out=defaultClockLayout();
+  if(!raw||typeof raw!=='object')return out;
+  out.position=normalizePoint(raw.position);
+  out.defaultPos=normalizePoint(raw.defaultPos);
+  return out;
+}
+// 安卓「时间卡安全矩形」：App 与壁纸共用同一套基准（单位 CSS px）。底部壁纸让给 Launcher Dock+手势条、App 让给网页 dock 胶囊
+// （appDockClearFor(vw)=dock 上沿+6px，默认位与拖动钳制共用此下界，不写两套数字）。
+// 顶部刻意不叠加 safe-top：时间卡可自由摆放，safe-top 只服务 dock/标题等页面控件；卡片顶部下限固定 topMin=2px（仅防裁切），
+// 真实挖孔由 avoidCutouts 依据 --cutout-* 命中后独立横移/下推。App 与壁纸同一规则，不按模式分叉。
+function androidSafeRect(vw,vh,wallpaper,insets){
+  const it=insets||{};
+  const sb=it.safeBottom||0,sl=it.safeLeft||0,sr=it.safeRight||0;
+  const top=ANDROID_CLOCK_SAFE.topMin; // 卡片顶部下限=视口顶+2px；刻意不读 safeTop（safe-top 不约束可自由摆放的卡片）
+  const bottom=vh-sb-(wallpaper?ANDROID_CLOCK_SAFE.dockReserve:appDockClearFor(vw));
+  const left=sl+ANDROID_CLOCK_SAFE.sideReserve;
+  const right=vw-sr-ANDROID_CLOCK_SAFE.sideReserve;
+  return {left,top,right,bottom};
+}
+// 内置默认锚点：Dock 正上方、底部居中（卡片中心的归一化坐标）。
+function builtinClockCenter(vw,vh,cardW,cardH,wallpaper,insets){
+  const r=androidSafeRect(vw,vh,wallpaper,insets);
+  return {x:.5,y:(r.bottom-cardH/2)/vh};
+}
+// 把归一化中心钳制进安全矩形（计入卡片半宽/半高，保证整张卡不被裁掉）。
+function clampClockCenter(nx,ny,vw,vh,cardW,cardH,rect){
+  const minX=(rect.left+cardW/2)/vw,maxX=(rect.right-cardW/2)/vw;
+  const minY=(rect.top+cardH/2)/vh,maxY=(rect.bottom-cardH/2)/vh;
+  return {x:Math.min(maxX,Math.max(minX,nx)),y:Math.min(maxY,Math.max(minY,ny))};
+}
+// 渲染优先级：position 非空→position；否则 defaultPos；都空→内置默认。返回钳制后的中心与来源。
+function effectiveClockCenter(layout,geom){
+  const g=geom||{};
+  const vw=g.vw||1,vh=g.vh||1,cardW=g.cardW||0,cardH=g.cardH||0;
+  const rect=g.rect||androidSafeRect(vw,vh,!!g.wallpaper,g.insets);
+  let raw,source;
+  if(layout&&isFinitePoint(layout.position)){raw=layout.position;source='position';}
+  else if(layout&&isFinitePoint(layout.defaultPos)){raw=layout.defaultPos;source='defaultPos';}
+  else{raw=builtinClockCenter(vw,vh,cardW,cardH,!!g.wallpaper,g.insets);source='builtin';}
+  // 顺序：吸附（在拖动释放处完成）→ 挖孔避让（仅实际交叠才动）→ 安全区钳制（保证不越界）。
+  const av=avoidCutouts(raw.x,raw.y,{vw,vh,cardW,cardH,rect},g.cutouts||[]);
+  const c=clampClockCenter(av.x,av.y,vw,vh,cardW,cardH,rect);
+  return {x:c.x,y:c.y,source,avoided:!!av.avoided,avoidReason:av.reason};
+}
+// 候选吸附点（卡片中心）：底边中线（Dock 正上方）、左下、右下、左上、右上、左右边中点。
+function clockSnapCandidates(vw,vh,cardW,cardH,rect){
+  const cxL=(rect.left+cardW/2)/vw,cxR=(rect.right-cardW/2)/vw;
+  const cyT=(rect.top+cardH/2)/vh,cyB=(rect.bottom-cardH/2)/vh;
+  const cyM=((rect.top+rect.bottom)/2)/vh;
+  return [
+    {id:'bottom-center',x:.5,y:cyB},
+    {id:'bottom-left',x:cxL,y:cyB},
+    {id:'bottom-right',x:cxR,y:cyB},
+    {id:'top-left',x:cxL,y:cyT},
+    {id:'top-right',x:cxR,y:cyT},
+    {id:'left-mid',x:cxL,y:cyM},
+    {id:'right-mid',x:cxR,y:cyM}
+  ];
+}
+// 距任一候选的像素欧氏距离 ≤ thresholdPx（默认 24 CSS px）即吸附到最近者，否则停在松手位置。
+function snapClockCenter(nx,ny,vw,vh,candidates,thresholdPx){
+  const threshold=thresholdPx==null?ANDROID_CLOCK_SAFE.snapPx:thresholdPx;
+  let best=null,bestD=threshold;
+  for(const c of candidates){
+    const dx=(nx-c.x)*vw,dy=(ny-c.y)*vh,d=Math.sqrt(dx*dx+dy*dy);
+    if(d<=bestD){bestD=d;best=c;}
+  }
+  return best?{x:best.x,y:best.y,id:best.id}:{x:nx,y:ny,id:null};
+}
+// 状态流转（纯函数，便于测试闭环）：设为默认 / 恢复默认 / 长按清除默认。
+function setDefaultPos(layout,center){const next=normalizeClockLayout(layout);next.defaultPos=normalizePoint(center);return next;}
+function restorePosition(layout){const next=normalizeClockLayout(layout);next.position=next.defaultPos?{x:next.defaultPos.x,y:next.defaultPos.y}:null;return next;}
+function clearDefaultPos(){return defaultClockLayout();}
+// ===== 挖孔屏精确避让（1.3.1 第二轮）：原生注入 --cutout-count/--cutout-i-x/y/w/h（CSS px，视口坐标）=====
+// 矩形相交判定（严格面积相交；仅边相切不算重叠，避让位移另留 8px 间隙）。
+function rectsOverlap(a,b){
+  return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+}
+// 候选中心（归一化）若与任一挖孔实际相交则避让，否则原样返回（用户拖哪停哪，不做多余移动）。
+// 调用方处理顺序：吸附 snapClockCenter → 本函数 avoidCutouts → 安全区钳制 clampClockCenter。
+// g={vw,vh,cardW,cardH,rect}；cutouts=[{x,y,w,h}]（视口 CSS px）；gap=8 为卡片与挖孔边缘的最小间隙。
+// 优先横向平移到最近的不重叠一侧（与挖孔边缘留 8px）；左右都放不下（卡片比两侧空位宽）则向下推到该挖孔底部+gap。
+function avoidCutouts(nx,ny,g,cutouts,gap){
+  gap=gap==null?8:gap;
+  if(!Array.isArray(cutouts)||!cutouts.length)return {x:nx,y:ny,avoided:false,reason:'no-cutout'};
+  const vw=g.vw,vh=g.vh,cardW=g.cardW,cardH=g.cardH,rect=g.rect||{left:0,right:vw,top:0,bottom:vh};
+  const cx=nx*vw,cy=ny*vh;
+  const card={x:cx-cardW/2,y:cy-cardH/2,w:cardW,h:cardH};
+  let hit=null;
+  for(const c of cutouts){if(c&&c.w>0&&c.h>0&&rectsOverlap(card,c)){hit=c;break;}}
+  if(!hit)return {x:nx,y:ny,avoided:false,reason:'no-overlap'};
+  // 横向候选：卡右缘贴挖孔左缘-gap（左移），或卡左缘贴挖孔右缘+gap（右移）；要求整张卡落在安全矩形内。
+  const leftCX=hit.x-gap-cardW/2;
+  const rightCX=hit.x+hit.w+gap+cardW/2;
+  const cands=[];
+  if(leftCX-cardW/2>=rect.left-1e-6)cands.push({cx:leftCX,side:'left',d:Math.abs(leftCX-cx)});
+  if(rightCX+cardW/2<=rect.right+1e-6)cands.push({cx:rightCX,side:'right',d:Math.abs(rightCX-cx)});
+  if(cands.length){
+    cands.sort((a,b)=>a.d-b.d); // 最近的不重叠一侧优先
+    const best=cands[0];
+    return {x:best.cx/vw,y:ny,avoided:true,reason:'shift-'+best.side};
+  }
+  // 左右都放不下：向下推到挖孔底部+gap（x 保持，随后 clampClockCenter 兜底保证不越界）。
+  const newTop=hit.y+hit.h+gap;
+  return {x:nx,y:(newTop+cardH/2)/vh,avoided:true,reason:'push-down'};
+}
+// ===== 锁屏静态壁纸 + 10 秒循环视频导出（1.3.1 第四轮，仅安卓壳；纯函数可单测）=====
+const LOOP_SECONDS=10; // 循环视频固定录制 10 秒（首尾不保证无缝，文案禁止写“完美循环”）
+function evenInt(n){n=Math.round(Number(n)||0);return n%2?n+1:n;}
+// 锁屏图居中裁剪：源裁剪矩形宽高比对齐目标（cover）、居中，结果宽高偶数化（H264 要求偶数尺寸）。
+// 返回源裁剪框 sx/sy/sw/sh 与目标输出 outW/outH（均偶数），aspect/targetAspect 供单测断言。
+function lockCrop(srcW,srcH,dstW,dstH){
+  srcW=Math.max(1,Math.round(srcW));srcH=Math.max(1,Math.round(srcH));
+  dstW=Math.max(2,Math.round(dstW));dstH=Math.max(2,Math.round(dstH));
+  const target=dstW/dstH;
+  let sw,sh;
+  if(srcW/srcH>target){sh=srcH;sw=sh*target;}else{sw=srcW;sh=sw/target;}
+  sw=evenInt(sw);sh=evenInt(sh);
+  if(sw>srcW){sw=evenInt(srcW);sh=evenInt(sw/target);}
+  if(sh>srcH){sh=evenInt(srcH);sw=evenInt(sh*target);}
+  sw=Math.min(sw,srcW);sh=Math.min(sh,srcH);
+  const sx=Math.floor((srcW-sw)/2),sy=Math.floor((srcH-sh)/2);
+  return {sx,sy,sw,sh,outW:evenInt(dstW),outH:evenInt(dstH),aspect:sw/sh,targetAspect:target};
+}
+// 预设映射：day/night → assets/lockscreen 文件名；屏幕物理长边 >2400 用 1264 档，否则 1080 档。
+function lockPresetAsset(preset,longEdgePx){
+  const base=preset==='night'?'night':'day';
+  return (Number(longEdgePx)>2400)?base+'@1264.webp':base+'.webp';
+}
+// 视频文件名：skypond-loop-yyyyMMdd-HHmmss.mp4（本地时间，秒位两位）。
+function loopFileName(d){
+  d=d||new Date();
+  const p=n=>String(n).padStart(2,'0');
+  return 'skypond-loop-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.mp4';
+}
+// 录制帧率跟随画面品质：high=60，eco=30（其余值按 eco 处理）。
+function loopFps(quality){return quality==='high'?60:30;}
+// BUG-1：判定「首次设锁屏是否连带改动桌面壁纸」（与 Java LockLogic.systemWallpaperAffected 同构，改动需两边同步）。
+// 信号①系统壁纸 id 变化；信号②原本动态（liveBefore）设后变静态（liveAfter）。任一命中即连带。
+function systemWallpaperAffected(sysIdBefore,sysIdAfter,liveBefore,liveAfter){
+  if(sysIdBefore!==sysIdAfter)return true;
+  return !!(liveBefore&&!liveAfter);
+}
+// 连带后的还原动作：0 无需；1 原静态可自动快照还原；2 原动态无法程序化还原，需手动点「恢复桌面动态壁纸」。
+function restoreAction(affected,liveBefore){
+  if(!affected)return 0;
+  return liveBefore?2:1;
+}
+// vivo 假成功判定（与 Java LockLogic.lockNeedsManualFallback 同构，改动需两边同步）：
+// 桌面被动态壁纸占用（主题接管锁屏）→ 直接走「存相册→系统壁纸页」兜底；设完锁屏 id 未变 → 假成功，同样兜底。
+function lockNeedsManualFallback(liveBefore,lockIdBefore,lockIdAfter){
+  if(liveBefore)return true;
+  return lockIdAfter===lockIdBefore;
+}
+// 兜底相册文件名：skypond-lockscreen-<kind>-<毫秒时间戳>.png（kind：day/night/pick，其它回落 day）。
+function lockImageFileName(kind,epochMs){
+  const k=kind==='night'?'night':(kind==='pick'?'pick':'day');
+  return 'skypond-lockscreen-'+k+'-'+epochMs+'.png';
+}
+// BUG-2/3：录前顶部胶囊展示 3 秒可切换「隐藏/显示时间卡」，淡出 350ms 后才真正开始录，保证胶囊不进视频。
+const LOOP_CAPSULE_MS=3000;
+const LOOP_CAPSULE_FADE_MS=350;
+// 录制会话状态机（纯函数，可单测）：
+// phase: idle→arming(已发起授权)→capsule(胶囊展示/可切换)→recording(录制中，胶囊可唤回)→idle(结束/取消/失败)。
+// hideClock 是会话内临时态（胶囊切换），clockHidden 是实际是否隐藏时间卡；二者在本状态机内同步，绝不写回 settings。
+function loopSessionStart(pref){return {active:true,phase:'arming',hideClock:!!pref,clockHidden:!!pref,capsule:false};}
+function loopSessionArmed(s){return s&&s.active?Object.assign({},s,{phase:'capsule',capsule:true}):s;}
+function loopSessionCapsuleFade(s){return s&&s.active&&s.phase==='capsule'?Object.assign({},s,{phase:'recording',capsule:false}):s;}
+function loopSessionSummon(s){return s&&s.active&&s.phase==='recording'?Object.assign({},s,{capsule:true}):s;}
+function loopSessionToggleClock(s){if(!s||!s.active)return s;const hide=!s.hideClock;return Object.assign({},s,{hideClock:hide,clockHidden:hide});}
+function loopSessionEnd(){return {active:false,phase:'idle',hideClock:false,clockHidden:false,capsule:false};}
+// ===== 互动方式（投喂 / 观鱼）+ 互动壁纸状态卡文案（1.3.1 第十轮，仅安卓使用；纯函数可单测）=====
+// 互动方式：「feed」投喂（默认）/「watch」观鱼。仅存进安卓存档的顶层 interact 字段，旧存档缺省或任何非法值一律 feed。
+const INTERACT_MODES=['feed','watch'];
+function normalizeInteract(v){return v==='watch'?'watch':'feed';}
+// 底栏「投喂」按钮的提示语：投喂/观鱼两态。
+function interactHintText(interact){return normalizeInteract(interact)==='watch'?'轻点水面，泛起一圈涟漪':'轻点水面，投下一点欢喜';}
+// 壁纸页点水动作：安卓 watch → 只惊不喂（watch）；否则鱼食未过密（≤160）→ 投喂（feed），过密 → 只起涟漪（ripple）。
+// 非安卓忽略 interact（Windows/网页的投喂按钮行为保持原样，不读这个新字段）。
+function pondTapAction(interact,foodCount,android){if(android&&normalizeInteract(interact)==='watch')return 'watch';return foodCount<=160?'feed':'ripple';}
+// 设置面板「互动壁纸」卡的状态行文案：已启用动态壁纸 / 其他壁纸（未启用）。
+function wallpaperStatusText(active){return active?'桌面壁纸：半亩方塘（动态）':'桌面壁纸：其他壁纸（当前未启用互动壁纸）';}
+// 主按钮文案：已启用 → 关闭互动壁纸（去系统壁纸页）；未启用 → 设为互动壁纸（锁屏连带待恢复时仍显示「恢复桌面动态壁纸」）。
+function wallpaperButtonText(active,needsRestore){return active?'关闭互动壁纸':(needsRestore?'恢复桌面动态壁纸':'设为互动壁纸');}
+// 壁纸引擎状态行：只在已启用时展示，未启用一律隐藏（避免残留过时的 running 文案）。
+function wallpaperEngineText(active,status){return active&&status?'壁纸引擎：'+String(status).replace(/[<>&]/g,''):'';}
+// 锁屏状态行（1.3.1 第十一轮）：锁屏当前也被设成本应用动态壁纸（vivo 预览页选过「锁屏与桌面」）时提示；否则空串不显示。
+function lockWallpaperStatusText(lockLive){return lockLive?'锁屏壁纸：半亩方塘（动态）':'';}
+// 「关闭互动壁纸」下方小字：锁屏仍是静态图 / 锁屏也成了动态壁纸两种说法，避免关桌面时误以为锁屏仍原样。
+function wallpaperCloseNoteText(lockLive){return lockLive?'关闭将打开系统壁纸页，选择系统自带壁纸即可；锁屏当前也是动态壁纸，要换回静态图请在系统壁纸页给锁屏另选一张。':'关闭将打开系统壁纸页，选择系统自带壁纸即可；不会动锁屏的静态图。';}
+// 1.3.2 夜间节能档（修复：夜间下拉显示与实际帧率不一致、夜里选 60 帧退不出节能）。
+// effectiveQuality = 夜间且未被用户手动覆盖（nightEco）→ eco；否则用 settings.quality。
+function effectiveQualityOf(night,nightEco,quality){return night&&nightEco!==false?'eco':(quality==='eco'?'eco':'high');}
+// 入夜（day→night）自动把 nightEco 置 true；天亮不动（回到白天用 settings.quality）；其余保持当前覆盖状态。
+function nextNightEco(prevNight,nextNight,prevEco){return nextNight&&!prevNight?true:prevEco!==false;}
+// ===== 纯函数区结束 =====
 const STORAGE_KEYS=['skypond-v1','bichi-pond-v1','xitan-pond-v1','bitan-pond-v1'];
 let saved=null;try{saved=sanitizeSave(JSON.parse(STORAGE_KEYS.map(k=>localStorage.getItem(k)).find(v=>v)));}catch{}
+// 互动方式（仅安卓生效；Windows/网页不读新字段，feedMode 行为保持原样）。
+let interact=saved?normalizeInteract(saved.interact):'feed';
 // 手动可选的池塘底图；file:// 直开时默认图用内嵌 base64（外部图会污染画布/纹理），其余场景用外部文件；四季图均为外部文件，所有图同为 1672x941。
 const BACKGROUNDS=[
   {id:'default',label:'默认',src:window.POND_IMAGE||'assets/pond.webp'},
@@ -60,15 +275,17 @@ const VERSES=[
 let verseIndex=-1;
 // 每日寄语：日期 seed 固定，点一下只换当天这一句；跨天自动回到新日期的原句。
 let dailyQuoteDay='',dailyQuoteOffset=0;
-const defaults={background:'spring',weather:'sunny',speed:1,turtles:true,crabs:true,silverCarp:true,butterflies:true,names:false,weatherFloat:true,quality:'high',autoWeather:false,location:null,followNow:false,nowOffset:null,nowAt:'',nowSun:null,night:false,moonPhase:'full',dayPhase:'noon',water:true,waterType:'stream',waterVol:.6,weatherSound:true,weatherVol:.6,music:'guqin',musicVol:.5,noiseType:'off',noiseVol:.5,sfx:true,volume:.7,rainAmount:.5,snowAmount:.5,soundOn:false};
+const defaults={background:'spring',weather:'sunny',speed:1,turtles:true,crabs:true,silverCarp:true,butterflies:true,names:false,weatherFloat:true,quality:'high',autoWeather:false,location:null,followNow:false,nowOffset:null,nowAt:'',nowSun:null,night:false,nightEco:true,moonPhase:'full',dayPhase:'noon',water:true,waterType:'stream',waterVol:.6,weatherSound:true,weatherVol:.6,music:'guqin',musicVol:.5,noiseType:'off',noiseVol:.5,sfx:true,volume:.7,rainAmount:.5,snowAmount:.5,soundOn:false,clockLayout:defaultClockLayout(),loopHideClock:true};
 const settings={...defaults};
 // Copy valid values from a stored settings object (this page's save, or one written by another window).
-function readSettings(src){const hadFollow=typeof src.followNow==='boolean';for(const key of ['turtles','crabs','silverCarp','butterflies','names','weatherFloat','autoWeather','followNow','night','sfx','water','weatherSound','soundOn'])if(typeof src[key]==='boolean')settings[key]=src[key];
+function readSettings(src){const hadFollow=typeof src.followNow==='boolean';for(const key of ['turtles','crabs','silverCarp','butterflies','names','weatherFloat','autoWeather','followNow','night','nightEco','sfx','water','weatherSound','soundOn','loopHideClock'])if(typeof src[key]==='boolean')settings[key]=src[key];
   if(PondAudio.MUSIC.includes(src.music))settings.music=src.music;if(PondAudio.WATERS.includes(src.waterType))settings.waterType=src.waterType;if(PondAudio.NOISE_TYPES.includes(src.noiseType)||PondAudio.CUSTOM_SOUNDS.some(s=>s.id===src.noiseType))settings.noiseType=src.noiseType;for(const key of ['volume','waterVol','weatherVol','musicVol','noiseVol','rainAmount','snowAmount'])if(Number.isFinite(src[key]))settings[key]=clamp(src[key],0,1);
   if(['sunny','cloudy','rain','snow'].includes(src.weather))settings.weather=src.weather;
   if(SEASONS.some(([id])=>id===src.background))settings.background=src.background;else if(src.background==='default')settings.background='spring';
   settings.speed=clamp(Number(src.speed)||1,.3,2);
   if(['high','eco'].includes(src.quality))settings.quality=src.quality;
+  // 1.3.1：只认新结构 {position,defaultPos}；旧五档字符串/非法值静默退化为内置默认（不迁移、不报错）。
+  settings.clockLayout=normalizeClockLayout(src.clockLayout);
   if(['new','quarter','full','none'].includes(src.moonPhase))settings.moonPhase=src.moonPhase;
   if(['dawn','noon','slant','dusk'].includes(src.dayPhase))settings.dayPhase=src.dayPhase;
   const l=src.location;if(l&&typeof l.name==='string'&&Number.isFinite(l.latitude)&&Number.isFinite(l.longitude))settings.location={name:l.name.slice(0,80),province:typeof l.province==='string'?l.province.slice(0,80):'',latitude:clamp(l.latitude,-90,90),longitude:clamp(l.longitude,-180,180)};
@@ -96,25 +313,55 @@ const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // taps on empty desktop space arrive through pondTap. The host stops drawing it whenever it is hidden.
 const wallpaperMode=new URLSearchParams(location.search).get('mode')==='wallpaper';
 if(wallpaperMode)document.body.classList.add('wallpaper');
+// 安卓壳显式信号：PondWeb 给 App 与壁纸两个入口 URL 都加了 android=1；window.PondHost 作兜底（仅安卓 WebView 注入）。
+// 不得只靠 UA 猜测；Windows WebView2 / 普通浏览器 / PWA 两者都没有，保持 1.3.0 原样。
+const androidHost=new URLSearchParams(location.search).get('android')==='1'||!!window.PondHost;
+if(androidHost)document.body.classList.add('android');
+// 编辑器状态必须在下方挂载块首次调用 applyClockLayout() 之前初始化：applyClockLayout→updateClockEditorState
+// 会读 clockEditor；若用 let 声明在文件后部，顶层首次执行时会撞 TDZ（Cannot access before initialization），
+// 导致整个 app.js 顶层中断（时钟不跳、设置按钮无响应）。
+let clockEditor=null;
+// 调整模式进行中标记：为 true 时屏蔽池塘投喂（feedAt/pondTap 提前返回），CSS 同时隐藏 dock。
+let clockAdjusting=false;
+// 安卓端（1.3.1）：右上角原信息卡（日期/农历/天气图标/寄语/脚注）由 CSS 整体隐藏；另建一张同款毛玻璃紧凑卡
+// #android-time-card 承载「日期+时间」，把 #clock/#calendar/#lunar 移入其中。默认在 Dock 正上方底部居中，
+// 可在 App 池塘画面的「调整位置」模式里直接拖动（归一化坐标），并可把当前位置设为自定义默认。
+// 非安卓不创建节点、不移动任何 DOM，保持 1.3.0 原样。新卡恒显，不沿用 weatherFloat 开关（该开关在安卓设置里已移除，
+// 避免旧存档 weatherFloat=false 把新卡一并隐藏）。
+if(androidHost){
+  const pondEl=$('#pond'),clockEl=$('#clock'),calEl=$('#calendar'),lunarEl=$('#lunar');
+  if(pondEl&&clockEl){
+    const card=document.createElement('div');
+    card.id='android-time-card';card.className='android-time-card';
+    const dateWrap=document.createElement('div');
+    dateWrap.className='android-time-date';
+    if(calEl)dateWrap.appendChild(calEl);
+    if(lunarEl)dateWrap.appendChild(lunarEl);
+    card.appendChild(clockEl);
+    card.appendChild(dateWrap);
+    pondEl.appendChild(card);
+  }
+  applyClockLayout();
+}
 if(prefersReduced&&!saved){settings.speed=.4;settings.quality='eco';document.body.classList.add('reduced-motion');}
 // Several pages can share one pond (the desktop wallpaper on each screen plus its interactive window, the Android
 // wallpaper and its app, or browser tabs); each host passes a page's saves to the others (see __pondSync).
 // rev stamps the last change a person made (settings, names, fish added or let go); eating only bumps counts, which merge.
-const editSignature=()=>JSON.stringify([settings,simulation.fish.map(f=>[f.id,f.name,f.palette,f.size,f.seed,marksHash(f.marks)]),queue.map(q=>[q.name,q.palette,q.adultSize])]);
+const editSignature=()=>JSON.stringify([settings,androidHost?interact:null,simulation.fish.map(f=>[f.id,f.name,f.palette,f.size,f.seed,marksHash(f.marks)]),queue.map(q=>[q.name,q.palette,q.adultSize])]);
 let rev=Number(saved?.rev)||0,editSig=editSignature();
-function persist(){const sig=editSignature();if(sig!==editSig)rev=Date.now();editSig=sig;const data=JSON.stringify({rev,fish:simulation.fish.map(({id,name,palette,size,seed,eaten,marks,adultSize,fry,fedDates})=>({id,name,palette,size,seed,eaten,marks,adultSize,fry,fedDates})),queue,settings,daily});
+function persist(){const sig=editSignature();if(sig!==editSig)rev=Date.now();editSig=sig;const data=JSON.stringify({rev,fish:simulation.fish.map(({id,name,palette,size,seed,eaten,marks,adultSize,fry,fedDates})=>({id,name,palette,size,seed,eaten,marks,adultSize,fry,fedDates})),queue,settings,daily,...(androidHost?{interact}:{})});
   try{localStorage.setItem('skypond-v1',data);}catch{toast('浏览器暂时无法保存，下次打开可能无法恢复记录');}
   try{window.webkit?.messageHandlers?.pond?.postMessage(data);}catch{}try{window.PondHost?.postMessage(data);}catch{}try{window.chrome?.webview?.postMessage(data);}catch{}}
 // Take in a save written by another page: its settings and collection if its edit is newer, and the larger meal counts either way.
 function applyExternalSave(raw){let data;try{data=JSON.parse(raw);}catch{return;}const s=sanitizeSave(data);if(!s)return;
   const newer=(Number(data.rev)||0)>rev,byId=new Map(simulation.fish.map(f=>[f.id,f]));
   if(s.daily?.date===daily.date)daily.count=Math.max(daily.count,clamp(Number(s.daily.count)||0,0,999999));
-  if(newer){rev=Number(data.rev);const quality=settings.quality,auto=settings.autoWeather,night=settings.night;readSettings(s.settings);
+  if(newer){rev=Number(data.rev);if(androidHost){interact=normalizeInteract(s.interact);feedMode=interact!=='watch';syncInteractUI();}const quality=effectiveQuality(),auto=settings.autoWeather,night=settings.night,nightEco=settings.nightEco;readSettings(s.settings);applyClockLayout();const qel=$('#quality');if(qel)qel.value=effectiveQuality();
     const next=s.fish.map(src=>{const f=byId.get(src.id);if(!f)return src;const look=f.palette!==src.palette||f.seed!==src.seed||f.size!==src.size||marksHash(f.marks)!==marksHash(src.marks);
       Object.assign(f,{name:src.name,palette:src.palette,size:src.size,seed:src.seed,marks:src.marks,eaten:Math.max(f.eaten,src.eaten),adultSize:src.adultSize,fry:src.fry,fedDates:src.fedDates});if(look)f.spriteReady=false;return f;});
     for(const f of simulation.fish)if(!next.includes(f)&&scene){scene.drop(f.x*width,f.y*height,12*scene.scale,.8);scene.wakes.delete(f);}
     simulation.fish.splice(0,simulation.fish.length,...next);queue=Array.isArray(s.queue)?s.queue.slice(0,QUEUE_CAP):[];drainQueue();simulation.residentsOn=settings.silverCarp;simulation.allFish.forEach((f,i)=>{if(f.spriteCell!==i)f.spriteReady=false;});uploadSprites();
-    if(settings.quality!==quality||settings.night!==night)resize();applyWeather();if(settings.autoWeather&&!auto)fetchWeather();syncSound();
+    if(effectiveQuality()!==quality||settings.night!==night||settings.nightEco!==nightEco)resize();applyWeather();if(settings.autoWeather&&!auto)fetchWeather();syncSound();
   }else for(const src of s.fish){const f=byId.get(src.id);if(f)f.eaten=Math.max(f.eaten,src.eaten);}
   editSig=editSignature();updateMeta();if(activePanel==='fish')renderCollection();}
 window.__pondSync=applyExternalSave;
@@ -125,7 +372,7 @@ function toast(message){$('#toast').textContent=message;$('#toast').classList.ad
 // desktop screens in check). A device that cannot keep up steps down in two stages, never below 1×, for this session.
 const perf={t:0,n:0,level:0,scales:[1,.72,.5]};
 // 月下模式默认更安静：画面走节能档（缓冲更小、30 帧），鱼游得更慢、更常歇着。
-const effectiveQuality=()=>settings.night?'eco':settings.quality;
+const effectiveQuality=()=>effectiveQualityOf(settings.night,settings.nightEco,settings.quality);
 // 昼↔夜、换时段、换月相都是天光的大跨度变化：先把插值调慢，让池塘像日落一样慢慢换过去。
 let toneTimer=0;
 function slowTone(){if(!scene)return;scene.toneRate=.55;clearTimeout(toneTimer);toneTimer=setTimeout(()=>{if(scene)scene.toneRate=1.1;},7000);}
@@ -135,8 +382,13 @@ function resize(){
   simulation.width=width;simulation.height=height;simulation.scale=clamp(Math.min(width,height)/720,.66,1.25);
   labels.width=Math.round(width*dpr);labels.height=Math.round(height*dpr);
   if(renderer){renderer.resize(width,height,dpr,effectiveQuality());scene.layout(width,height);}
+  // 视口/断点变化（旋转、分屏、跨 600px 断点）后重测卡高与信息行避让；函数声明提升，安卓未挂载时内部早退。
+  if(typeof syncAndroidBottomVars==='function'){syncAndroidBottomVars();syncAndroidInfoYield();}
 }
 addEventListener('resize',resize);resize();
+// 字体/资源加载完成后卡高可能微变：重跑一次完整布局（重测卡高、按最终卡高重新钳制/挖孔避让、信息行让位），避免首帧测量偏差导致顶部差 1~2px。
+addEventListener('load',()=>{try{applyClockLayout();}catch{}});
+setTimeout(()=>{try{applyClockLayout();}catch{}},300);
 // Sprites are keyed by what they depict; pond fish never change after creation, the preview does.
 function marksHash(marks){let h=marks?marks.length:0;if(marks)for(const m of marks)h=(h*31+Math.round(m.x*10)*7+Math.round(m.y*10)*13+m.r*17+parseInt(m.color.slice(1),16))|0;return h;}
 const spriteKey=f=>`${f.species||'koi'}:${f.palette}:${f.seed}:${marksHash(f.marks)}`;
@@ -186,8 +438,13 @@ async function start(){
 }
 start();
 function updateMeta(){if(daily.date!==dayKey())daily={date:dayKey(),count:0};const fryCount=simulation.fish.filter(f=>f.fry).length;$('#fish-count').textContent=`${simulation.fish.length} 尾锦鲤${fryCount?` · ${fryCount} 尾苗期`:''}${queue.length?` · ${queue.length} 尾待入池`:''}${settings.silverCarp?` · ${simulation.residents.length} 尾青鲢`:''}`;$('#fed-count').textContent=`今日投喂 ${daily.count} 次`;}
-function feedAt(x,y){if(!scene)return;scene.startle(x,y);if(!feedMode){scene.drop(x,y,9*scene.scale,.9);simulation.scare(x,y,170*scene.scale);sound.tap();return;}scene.drop(x,y,7*scene.scale,.5);const before=simulation.food.length;if(simulation.feed(x,y)){for(const p of simulation.food.slice(before))scene.drop(p.x,p.y,3*scene.scale,.22);if(daily.date!==dayKey())daily={date:dayKey(),count:0};daily.count++;updateMeta();scheduleSave();if(sound.active)sound.plop();}else toast('鱼食还没吃完，让小鱼慢慢享用吧');}
-$('#feed-button').addEventListener('click',()=>{feedMode=!feedMode;$('#feed-button').classList.toggle('active',feedMode);$('#feed-button').setAttribute('aria-pressed',feedMode);$('#pond-hint').textContent=feedMode?'轻点水面，投下一点欢喜':'轻点水面，泛起一圈涟漪';toast(feedMode?'投喂已开启，轻点水面试试':'观鱼模式 · 轻点水面，鱼儿会受惊游开');});
+function feedAt(x,y){if(clockAdjusting)return;if(!scene)return;scene.startle(x,y);if(!feedMode){scene.drop(x,y,9*scene.scale,.9);simulation.scare(x,y,170*scene.scale);sound.tap();return;}scene.drop(x,y,7*scene.scale,.5);const before=simulation.food.length;if(simulation.feed(x,y)){for(const p of simulation.food.slice(before))scene.drop(p.x,p.y,3*scene.scale,.22);if(daily.date!==dayKey())daily={date:dayKey(),count:0};daily.count++;updateMeta();scheduleSave();if(sound.active)sound.plop();}else toast('鱼食还没吃完，让小鱼慢慢享用吧');}
+// 互动方式的 UI 同步（底栏投喂按钮 + 提示语 + 设置面板的「互动方式」胶囊），两处永远一致。
+function syncInteractUI(){if(androidHost)feedMode=interact!=='watch';const btn=$('#feed-button');if(btn){btn.classList.toggle('active',feedMode);btn.setAttribute('aria-pressed',String(feedMode));}const hint=$('#pond-hint');if(hint)hint.textContent=interactHintText(androidHost?interact:(feedMode?'feed':'watch'));document.querySelectorAll('[data-interact]').forEach(b=>{const on=androidHost&&b.dataset.interact===interact;b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));b.setAttribute('aria-pressed',String(on));});}
+// 设置互动方式（仅安卓）：写存档顶层 interact，persist 后经 localStorage/__pondSync 同步到桌面壁纸页（rev 随 editSignature 变化而更新）。
+function setInteract(mode){if(!androidHost)return;const next=normalizeInteract(mode);const changed=interact!==next;interact=next;syncInteractUI();if(changed)persist();}
+$('#feed-button').addEventListener('click',()=>{if(androidHost){setInteract(feedMode?'watch':'feed');toast(feedMode?'投喂已开启，轻点水面试试':'观鱼模式 · 轻点水面，鱼儿会受惊游开');}else{feedMode=!feedMode;syncInteractUI();toast(feedMode?'投喂已开启，轻点水面试试':'观鱼模式 · 轻点水面，鱼儿会受惊游开');}});
+syncInteractUI();
 // 应用手动选择的池塘底图：更新 CSS 背景（2D 降级路径）并在 WebGL 路径重新上传纹理。
 function applyBackground(animate){
   const bg=BACKGROUNDS.find(b=>b.id===settings.background)||BACKGROUNDS[0];
@@ -208,7 +465,7 @@ function applyNow(){if(!settings.followNow)return false;const local=nowLocal(),m
   // 季节按城市气候带（热带全年盛夏、寒温带冬季拉长、南半球翻转）；实测气温 ≥18°C 时暖冬不出冬景。
   let season=PondNow.seasonFor(local,settings.location?.latitude);
   if(season==='winter'&&weatherData&&Number.isFinite(weatherData.temperature_2m)&&weatherData.temperature_2m>=18)season='autumn';
-  let changed=false;if(settings.background!==season){settings.background=season;applyBackground(true);changed=true;}if(settings.night!==night){settings.night=night;slowTone();resize();changed=true;}if(!night&&phase&&settings.dayPhase!==phase){settings.dayPhase=phase;slowTone();changed=true;}if(settings.moonPhase!==moon){settings.moonPhase=moon;changed=true;}
+  let changed=false;if(settings.background!==season){settings.background=season;applyBackground(true);changed=true;}if(settings.night!==night){const wasNight=settings.night;settings.night=night;settings.nightEco=nextNightEco(wasNight,night,settings.nightEco);slowTone();resize();changed=true;}if(!night&&phase&&settings.dayPhase!==phase){settings.dayPhase=phase;slowTone();changed=true;}if(settings.moonPhase!==moon){settings.moonPhase=moon;changed=true;}
     if(changed){applyWeather();pickVerse(false);persist();renderDailyQuote();if(activePanel==='weather')renderWeather();}return changed;}
 function stopFollowing(silent){if(!settings.followNow&&!settings.autoWeather)return;settings.followNow=false;settings.autoWeather=false;weatherRequest++;if(!silent)toast('已切换为手动四时');}
 // 定位只当加分项：拿不到就留在手填城市，绝不挡住「此刻此地」。
@@ -259,6 +516,234 @@ $('#daily-quote')?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' 
 function applyWeather(){document.body.classList.remove('sunny','cloudy','rain','snow','night');document.body.classList.add(settings.weather);document.body.classList.toggle('night',settings.night);$('#weather-symbol').innerHTML=icon(settings.night?'moon':'sun');$('#temperature').textContent=settings.autoWeather&&weatherData?`${Math.round(weatherData.temperature_2m)}°C`:'';$('#weather-location').textContent=settings.autoWeather&&settings.location?settings.location.name:'池畔时光';renderSolarTerm();$('#weather-note').textContent=moodLine();sound.configure(settings);renderWeatherFloat();}
 // 右上角卡片：原顶部天气卡的全部信息都在此；显隐只由开关控制，天气数据由 applyWeather 填充、时钟由 clockTick 驱动。
 function renderWeatherFloat(){const el=$('#weather-float');if(!el)return;el.hidden=!settings.weatherFloat;}
+// 读取 --safe-* 刘海/手势条 inset（安卓 WebView 通常为 0，保留兼容注入）。
+function clockInsets(){
+  try{
+    const cs=getComputedStyle(document.documentElement);
+    const num=n=>{const v=parseFloat(cs.getPropertyValue(n));return Number.isFinite(v)?v:0;};
+    return {safeTop:num('--safe-top'),safeBottom:num('--safe-bottom'),safeLeft:num('--safe-left'),safeRight:num('--safe-right')};
+  }catch{return {safeTop:0,safeBottom:0,safeLeft:0,safeRight:0};}
+}
+// 读取原生注入的真实挖孔矩形（--cutout-count 与 --cutout-i-x/y/w/h，CSS px、相对视口左上角）。
+// 无头模拟也走同一组变量；非安卓/未注入时 count 缺失或为 0，返回空数组 → 避让 no-op，行为与旧版完全一致。
+function clockCutouts(){
+  try{
+    const cs=getComputedStyle(document.documentElement);
+    const n=parseInt(cs.getPropertyValue('--cutout-count'),10);
+    if(!Number.isFinite(n)||n<=0)return [];
+    const num=k=>{const v=parseFloat(cs.getPropertyValue(k));return Number.isFinite(v)?v:0;};
+    const out=[];
+    for(let i=0;i<n;i++){
+      const x=num('--cutout-'+i+'-x'),y=num('--cutout-'+i+'-y'),w=num('--cutout-'+i+'-w'),h=num('--cutout-'+i+'-h');
+      if(w>0&&h>0)out.push({x,y,w,h});
+    }
+    return out;
+  }catch{return [];}
+}
+// 真实卡片的几何（卡片已挂载后才有 offsetWidth/Height）。
+function clockGeom(wallpaper){
+  const card=$('#android-time-card');
+  const insets=clockInsets();
+  const vw=innerWidth,vh=innerHeight;
+  const rect=androidSafeRect(vw,vh,!!wallpaper,insets);
+  return {vw,vh,cardW:card?card.offsetWidth:0,cardH:card?card.offsetHeight:0,wallpaper:!!wallpaper,insets,rect,cutouts:clockCutouts()};
+}
+// 把真实卡片/投喂提示语的实测高度回写为 CSS 变量，供底部信息行（提示语 margin、统计行 bottom）上移 calc 使用。
+// 调整模式提示语 display:none 时高度为 0，保留上一次有效值（h>0 才覆盖），避免 calc 塌缩。
+function syncAndroidBottomVars(){
+  if(!androidHost)return;
+  const root=document.body;
+  const card=$('#android-time-card'),hint=$('#pond-hint');
+  if(card){const ch=card.getBoundingClientRect().height;if(ch>0)root.style.setProperty('--card-h',ch.toFixed(2)+'px');}
+  if(hint){const hh=hint.getBoundingClientRect().height;if(hh>0)root.style.setProperty('--hint-h',hh.toFixed(2)+'px');}
+}
+// 自定义卡片若与投喂提示语/统计行在视口内相交（退出调整后信息行重新显示），加 .android-info-yield 让信息行让位，
+// 保证任何已保存位置都不出现卡片压字；内置默认位由 CSS 推导保证不重叠，不会触发。
+function syncAndroidInfoYield(){
+  if(!androidHost||wallpaperMode)return;
+  const card=$('#android-time-card');if(!card)return;
+  const cr=card.getBoundingClientRect();if(cr.width===0||cr.height===0)return;
+  let overlap=false;
+  for(const sel of ['.bottom-ui>.pond-hint','.pond-meta']){
+    const el=document.querySelector(sel);if(!el)continue;
+    const r=el.getBoundingClientRect();if(r.width===0||r.height===0)continue; // display:none（调整模式/壁纸）跳过
+    const ox=Math.min(cr.right,r.right)-Math.max(cr.left,r.left);
+    const oy=Math.min(cr.bottom,r.bottom)-Math.max(cr.top,r.top);
+    if(ox>0.5&&oy>0.5){overlap=true;break;}
+  }
+  document.body.classList.toggle('android-info-yield',overlap);
+}
+// 按 settings.clockLayout 定位真实卡片：内置默认走 CSS 底中规则（清空内联），自定义走归一化内联坐标。
+// 初始化、拖动保存、设/恢复默认、App↔壁纸同步后都走这里。
+function applyClockLayout(){
+  if(!androidHost)return;
+  const card=$('#android-time-card');if(!card)return;
+  const g=clockGeom(wallpaperMode);
+  const eff=effectiveClockCenter(settings.clockLayout,g);
+  if(eff.source==='builtin'){
+    card.style.left='';card.style.top='';card.style.bottom='';card.style.transform='';
+  }else{
+    card.style.bottom='auto';
+    card.style.left=(eff.x*100)+'%';
+    card.style.top=(eff.y*100)+'%';
+    card.style.transform='translate(-50%,-50%)';
+  }
+  // 先回写 --card-h/--hint-h（触发信息行按新 calc 重排），再做重叠检测，顺序不可颠倒。
+  syncAndroidBottomVars();
+  syncAndroidInfoYield();
+  updateClockEditorState();
+}
+// ===== 安卓「池塘画面内」时间位置调整模式（仅 App；Windows/网页/PWA/壁纸均不进入）=====
+// clockEditor 已在文件前部（安卓挂载块之前）声明，避免顶层首次 applyClockLayout 撞 TDZ。
+// 进入调整模式：关闭设置面板 -> 真实时间卡可直接拖动 -> 底部 dock 换成「恢复默认/设为默认/完成」操作条；
+// 期间 clockAdjusting=true 屏蔽池塘投喂（feedAt/pondTap 提前返回），CSS 隐藏 dock 与投喂提示。
+// 吸附/钳制/归一化/默认兜底等纯函数复用上方区块，不在此重写。
+function clockAdjustGeom(){
+  const card=$('#android-time-card');
+  const insets=clockInsets();
+  const vw=innerWidth,vh=innerHeight;
+  // App 内调整：底部让给操作条（与网页 dock 同高，appDockClear），顶部安全矩形让给刘海/状态栏；真实挖孔由 avoidCutouts 额外精确避让。
+  const rect=androidSafeRect(vw,vh,false,insets);
+  return {vw,vh,cardW:card?card.offsetWidth:0,cardH:card?card.offsetHeight:0,wallpaper:false,insets,rect,cutouts:clockCutouts()};
+}
+function positionClockCardAt(nx,ny){
+  const card=$('#android-time-card');if(!card)return;
+  card.style.bottom='auto';
+  card.style.left=(nx*100)+'%';
+  card.style.top=(ny*100)+'%';
+  card.style.transform='translate(-50%,-50%)';
+}
+function enterClockAdjust(){
+  if(!androidHost||wallpaperMode)return;
+  const card=$('#android-time-card'),bar=$('#clock-adjust-bar');
+  if(!card||!bar||clockAdjusting)return;
+  if(dialog.open)dialog.close();
+  clockAdjusting=true;
+  document.body.classList.add('clock-adjusting');
+  const ed={active:true,dragging:false,pointerId:null,grabDX:0,grabDY:0,draft:null,
+    lpTimer:0,lpFired:false,hintTimer:0,card,bar,
+    stateLabel:$('#clock-layout-state'),setBtn:$('#clock-set-default'),
+    restoreBtn:$('#clock-restore-default'),doneBtn:$('#clock-done')};
+  clockEditor=ed;
+  applyClockLayout();
+  updateClockEditorState();
+  flashClockHint('拖动时间卡片调整位置');
+}
+function exitClockAdjust(){
+  if(!clockAdjusting)return;
+  if(clockEditor){clearTimeout(clockEditor.lpTimer);clearTimeout(clockEditor.hintTimer);}
+  clockAdjusting=false;
+  document.body.classList.remove('clock-adjusting');
+  if(clockEditor){clockEditor.active=false;clockEditor.dragging=false;}
+  clockEditor=null;
+  applyClockLayout();
+  persist();
+}
+function onClockCardDown(e){
+  const ed=clockEditor;if(!ed||!ed.active)return;
+  e.preventDefault();e.stopPropagation();
+  const card=ed.card;
+  try{card.setPointerCapture(e.pointerId);}catch{}
+  ed.dragging=true;ed.pointerId=e.pointerId;
+  const r=card.getBoundingClientRect();
+  ed.grabDX=e.clientX-(r.left+r.width/2);
+  ed.grabDY=e.clientY-(r.top+r.height/2);
+  const g=clockAdjustGeom();
+  const cx=(r.left+r.width/2)/innerWidth,cy=(r.top+r.height/2)/innerHeight;
+  ed.draft=clampClockCenter(cx,cy,g.vw,g.vh,g.cardW,g.cardH,g.rect);
+  positionClockCardAt(ed.draft.x,ed.draft.y);
+}
+function onClockCardMove(e){
+  const ed=clockEditor;if(!ed||!ed.active||!ed.dragging)return;
+  e.preventDefault();
+  const g=clockAdjustGeom();
+  const nx=(e.clientX-ed.grabDX)/innerWidth;
+  const ny=(e.clientY-ed.grabDY)/innerHeight;
+  ed.draft=clampClockCenter(nx,ny,g.vw,g.vh,g.cardW,g.cardH,g.rect);
+  positionClockCardAt(ed.draft.x,ed.draft.y);
+}
+function onClockCardUp(e){
+  const ed=clockEditor;if(!ed||!ed.active||!ed.dragging)return;
+  e.preventDefault();
+  ed.dragging=false;
+  try{ed.card.releasePointerCapture(e.pointerId);}catch{}
+  const g=clockAdjustGeom();
+  const n=ed.draft||{x:.5,y:.5};
+  const cands=clockSnapCandidates(g.vw,g.vh,g.cardW,g.cardH,g.rect);
+  const snapped=snapClockCenter(n.x,n.y,g.vw,g.vh,cands,ANDROID_CLOCK_SAFE.snapPx);
+  settings.clockLayout=normalizeClockLayout(settings.clockLayout);
+  settings.clockLayout.position={x:snapped.x,y:snapped.y};
+  ed.draft=null;
+  applyClockLayout();persist();updateClockEditorState();
+}
+function onClockRestore(){
+  const ed=clockEditor;if(!ed||!ed.active)return;
+  settings.clockLayout=restorePosition(settings.clockLayout);
+  applyClockLayout();persist();updateClockEditorState();
+  flashClockHint(settings.clockLayout.defaultPos?'已恢复到你的默认位置':'已恢复内置默认（Dock 正上方）');
+}
+function setClockDefault(){
+  const ed=clockEditor;if(!ed||!ed.active)return;
+  const g=clockAdjustGeom();
+  const cur=ed.draft||effectiveClockCenter(settings.clockLayout,g);
+  settings.clockLayout=setDefaultPos(settings.clockLayout,{x:cur.x,y:cur.y});
+  applyClockLayout();persist();updateClockEditorState();
+  flashClockHint('已设为默认');
+}
+function clearClockDefault(){
+  const ed=clockEditor;if(!ed||!ed.active)return;
+  settings.clockLayout=clearDefaultPos();
+  applyClockLayout();persist();updateClockEditorState();
+  flashClockHint('已恢复内置默认（Dock 正上方）');
+}
+function flashClockHint(msg){
+  const ed=clockEditor;if(!ed||!ed.stateLabel)return;
+  const el=ed.stateLabel;
+  el.textContent=msg;el.classList.add('flash');
+  clearTimeout(ed.hintTimer);
+  ed.hintTimer=setTimeout(()=>{el.classList.remove('flash');el.textContent='';},1500);
+}
+function updateClockEditorState(){
+  const ed=clockEditor;if(!ed)return;
+  const L=settings.clockLayout||defaultClockLayout();
+  const hasDefault=isFinitePoint(L.defaultPos);
+  if(ed.setBtn){
+    ed.setBtn.setAttribute('aria-pressed',hasDefault?'true':'false');
+    ed.setBtn.classList.toggle('is-default',hasDefault);
+  }
+}
+function initClockAdjust(){
+  if(!androidHost)return;
+  const card=$('#android-time-card');
+  const bar=$('#clock-adjust-bar');
+  if(!card||!bar)return;
+  // 卡片仅在调整模式下由 CSS 放开 pointer-events，平时不拦截池塘点击；这里绑定拖动。
+  card.addEventListener('pointerdown',onClockCardDown);
+  card.addEventListener('pointermove',onClockCardMove);
+  card.addEventListener('pointerup',onClockCardUp);
+  card.addEventListener('pointercancel',onClockCardUp);
+  $('#clock-restore-default')?.addEventListener('click',onClockRestore);
+  const setBtn=$('#clock-set-default');
+  setBtn?.addEventListener('pointerdown',()=>{
+    const ed=clockEditor;if(!ed||!ed.active)return;
+    ed.lpFired=false;
+    ed.lpTimer=setTimeout(()=>{ed.lpFired=true;clearClockDefault();},550);
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>setBtn?.addEventListener(ev,()=>{if(clockEditor)clearTimeout(clockEditor.lpTimer);}));
+  setBtn?.addEventListener('click',e=>{
+    const ed=clockEditor;if(!ed||!ed.active)return;
+    if(ed.lpFired){e.preventDefault();e.stopPropagation();ed.lpFired=false;return;}
+    setClockDefault();
+  });
+  $('#clock-done')?.addEventListener('click',exitClockAdjust);
+  // 设置面板里的「调整位置」按钮每次渲染重建，用事件委托。
+  document.addEventListener('click',e=>{
+    const b=e.target&&e.target.closest&&e.target.closest('#clock-adjust-open');
+    if(b)enterClockAdjust();
+  });
+}
+initClockAdjust();
+
 function rainLabel(){return settings.rainAmount<.34?'小雨':settings.rainAmount<.67?'中雨':'大雨';}
 function snowLabel(){return settings.snowAmount<.34?'小雪':settings.snowAmount<.67?'中雪':'大雪';}
 function lunarDay(n){const names=['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];return names[n-1]||'';}
@@ -324,7 +809,11 @@ function renderSolarTerm(){
     :`<div class="solar-card"><div class="solar-head"><strong>${next.name}</strong><span>明日</span></div><p>${next.copy}</p><small>${next.m}月${next.d}日 · 明天进入${next.name}</small></div>`;
 }
 function tickClockAligned(){clockTick();setTimeout(tickClockAligned,1012-(Date.now()%1000));}   // 每次重新对齐到整秒，长时间挂机不漂
-tickClockAligned();document.addEventListener('visibilitychange',()=>{if(!document.hidden)clockTick();});applyWeather();renderDailyQuote();
+tickClockAligned();
+// 首次 clockTick 才把 #calendar/#lunar 文本填进卡片（挂载块建卡时它们还是空的），卡高此刻才稳定；
+// 立即按最终卡高重算一次位置，避免首帧用偏小卡高钳制导致贴顶位差 1~2px（load/300ms 还会再校准字体/资源）。
+if(androidHost)applyClockLayout();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)clockTick();});applyWeather();renderDailyQuote();
 const dialog=$('#panel');
 document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>openPanel(b.dataset.panel)));
 $('.close-panel').addEventListener('click',()=>dialog.close());
@@ -366,9 +855,9 @@ function renderWeather(){
   const redraw=()=>{slowTone();resize();applyWeather();pickVerse(false);persist();renderWeather();};
   const followOff=()=>{if(settings.followNow||settings.autoWeather)stopFollowing(true);};
   document.querySelectorAll('[data-season]').forEach(b=>b.addEventListener('click',()=>{followOff();settings.background=b.dataset.season;applyBackground(true);pickVerse(false);persist();renderWeather();}));
-  document.querySelectorAll('[data-daynight]').forEach(b=>b.addEventListener('click',()=>{followOff();settings.night=b.dataset.daynight==='night';redraw();}));
-  document.querySelectorAll('[data-dayphase]').forEach(b=>b.addEventListener('click',()=>{followOff();settings.dayPhase=b.dataset.dayphase;settings.night=false;redraw();}));
-  document.querySelectorAll('[data-moonphase]').forEach(b=>b.addEventListener('click',()=>{followOff();settings.moonPhase=b.dataset.moonphase;settings.night=true;redraw();}));
+  document.querySelectorAll('[data-daynight]').forEach(b=>b.addEventListener('click',()=>{followOff();const was=settings.night;settings.night=b.dataset.daynight==='night';settings.nightEco=nextNightEco(was,settings.night,settings.nightEco);redraw();}));
+  document.querySelectorAll('[data-dayphase]').forEach(b=>b.addEventListener('click',()=>{followOff();const was=settings.night;settings.dayPhase=b.dataset.dayphase;settings.night=false;settings.nightEco=nextNightEco(was,false,settings.nightEco);redraw();}));
+  document.querySelectorAll('[data-moonphase]').forEach(b=>b.addEventListener('click',()=>{followOff();const was=settings.night;settings.moonPhase=b.dataset.moonphase;settings.night=true;settings.nightEco=nextNightEco(was,true,settings.nightEco);redraw();}));
   document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>{followOff();settings.weather=b.dataset.weather;weatherRequest++;persist();applyWeather();pickVerse(false);renderWeather();}));
   $('#rain-amount').addEventListener('input',e=>{settings.rainAmount=Number(e.target.value);$('#rain-note').firstChild.textContent=`${rainLabel()} · 下雨时生效`;applyWeather();scheduleSave();});
   $('#snow-amount').addEventListener('input',e=>{settings.snowAmount=Number(e.target.value);$('#snow-note').firstChild.textContent=`${snowLabel()} · 落雪时生效，荷叶上会渐渐积雪`;applyWeather();scheduleSave();});
@@ -453,7 +942,179 @@ setInterval(fetchWeather,15*60*1000);if(settings.autoWeather)fetchWeather();
 setInterval(()=>{if(settings.followNow)applyNow();},60*1000);
 // 别的窗口/宿主放生了一条鱼，这里也能把岸边排队的补进来。
 setInterval(()=>{if(queue.length&&simulation.fish.length<POND_CAP)drainQueue();},2500);
-function renderSettings(){$('#panel-content').innerHTML=`<p class="description">把这方小天地，调成你喜欢的模样。</p><div class="setting-row"><div>诗句<small>切换天气或季节时随机，也可点击左侧诗句或此按钮换一句</small></div><button id="next-verse" class="secondary" type="button">换一句</button></div><div class="setting-row"><div>游动速度<small>慢一点，也是一种生活</small></div><input id="swim-speed" type="range" aria-label="游动速度" min="0.3" max="2" step="0.1" value="${settings.speed}"/></div>${[['turtles','小乌龟','两位慢悠悠的池塘住客'],['crabs','小螃蟹','在池边石头上横着走，一有动静就钻进水里'],['silverCarp','青鲢鱼','银鳞结伴，穿梭于锦鲤之间'],['butterflies','蝴蝶与蜻蜓','晴日蝶舞，蜻蜓点水，夜里萤火点点'],['names','显示锦鲤名字','在水面认出你的每一位朋友'],['weatherFloat','右上角信息卡片','时间、农历、节气、天气、寄语与诗词都在右上角显示']].map(([k,n,d])=>`<div class="setting-row"><div>${n}<small>${d}</small></div><input data-setting="${k}" type="checkbox" aria-label="${n}" ${settings[k]?'checked':''}/></div>`).join('')}<div class="setting-row"><div>画面品质<small>节能模式限制至 30 帧；选夜晚时自动走节能档</small></div><select id="quality" aria-label="画面品质"><option value="high" ${settings.quality==='high'?'selected':''}>细腻 · 60 帧</option><option value="eco" ${settings.quality==='eco'?'selected':''}>节能 · 30 帧</option></select></div><h3>声音</h3><div class="setting-row"><div>总音量<small>底栏喇叭可随时开关全部声音</small></div><input id="volume" type="range" aria-label="总音量" min="0" max="1" step="0.05" value="${settings.volume}"/></div><div class="setting-row"><div>水声<small>池畔流水，独立于天气</small></div><div class="sound-ctl"><input data-vol="waterVol" type="range" aria-label="水声音量" min="0" max="1" step="0.05" value="${settings.waterVol}"/><select id="water-type" aria-label="水声">${[['stream','溪流潺潺'],['spring','山泉叮咚'],['cascade','叠水瀑声'],['lapping','池水轻漾'],['bamboo','竹筒惊鹿'],['off','关闭']].map(([v,n])=>`<option value="${v}" ${(settings.water?settings.waterType:'off')===v?'selected':''}>${n}</option>`).join('')}</select></div></div>${[['weatherSound','weatherVol','天气环境音','晴有鸟鸣、阴闻布谷、雨落池塘、雪有寒鸦、夏夜虫蛙']].map(([k,v,n,d])=>`<div class="setting-row"><div>${n}<small>${d}</small></div><div class="sound-ctl"><input data-vol="${v}" type="range" aria-label="${n}音量" min="0" max="1" step="0.05" value="${settings[v]}"/><input data-sound="${k}" type="checkbox" aria-label="${n}" ${settings[k]?'checked':''}/></div></div>`).join('')}<div class="setting-row"><div>禅意音乐<small>稀疏几声，不扰清静</small></div><div class="sound-ctl"><input data-vol="musicVol" type="range" aria-label="禅意音乐音量" min="0" max="1" step="0.05" value="${settings.musicVol}"/><select id="music" aria-label="禅意音乐">${[['guqin','古琴'],['bowl','颂钵'],['chimes','风铃'],['off','关闭']].map(([v,n])=>`<option value="${v}" ${settings.music===v?'selected':''}>${n}</option>`).join('')}</select></div></div><div class="setting-row"><div>白噪声<small>学习工作时的专注背景音，连续稳定不打扰</small></div><div class="sound-ctl"><input data-vol="noiseVol" type="range" aria-label="白噪声音量" min="0" max="1" step="0.05" value="${settings.noiseVol}"/><select id="noise-type" aria-label="专注背景音"><option value="off" ${settings.noiseType==='off'?'selected':''}>关闭</option><optgroup label="基础噪声">${[['white','白噪声'],['pink','粉噪声'],['brown','棕噪声']].map(([v,n])=>`<option value="${v}" ${settings.noiseType===v?'selected':''}>${n}</option>`).join('')}</optgroup>${PondAudio.CUSTOM_SOUNDS.length?`<optgroup label="我的音频">${PondAudio.CUSTOM_SOUNDS.map(s=>`<option value="${s.id}" ${settings.noiseType===s.id?'selected':''}>${s.name}</option>`).join('')}</optgroup>`:''}</select></div></div><div class="setting-row"><div>互动水声<small>投喂、吞食与轻点水面的声音</small></div><input data-sound="sfx" type="checkbox" aria-label="互动水声" ${settings.sfx?'checked':''}/></div>${window.PondHost?`<div class="setting-row"><div>手机动态壁纸<small id="wallpaper-note">${PondHost.isWallpaperActive()?'池塘已在桌面上 · 轻点桌面空白处投喂':'把池塘设为手机桌面背景'}${PondHost.wallpaperStatus?.()?`<br>壁纸状态：${PondHost.wallpaperStatus().replace(/[<>&]/g,'')}`:''}</small></div><button id="set-wallpaper" class="secondary">设为壁纸</button></div>`:''}<div class="form-actions"><span class="small-note">锦鲤和投喂记录会自动保存在此设备</span><button id="fullscreen" class="secondary">全屏观鱼</button></div><div class="dialog-footer">空格：在池塘中央投喂（先点水面）<br>H：隐藏 / 显示界面 · Esc：退出面板或沉浸模式<br>本作品基于开源项目「碧池观鱼」二次创作，非原作者官方版本。</div>`;$('#set-wallpaper')?.addEventListener('click',()=>PondHost.setWallpaper());$('#next-verse').addEventListener('click',()=>pickVerse(true));$('#swim-speed').addEventListener('input',e=>{settings.speed=Number(e.target.value);scheduleSave();});document.querySelectorAll('[data-setting]').forEach(input=>input.addEventListener('change',()=>{settings[input.dataset.setting]=input.checked;if(input.dataset.setting==='silverCarp'){simulation.residentsOn=settings.silverCarp;simulation.residents.forEach(f=>f.spriteReady=false);uploadSprites();updateMeta();}renderWeatherFloat();persist();}));$('#quality').addEventListener('change',e=>{settings.quality=e.target.value;resize();persist();});const hint=()=>{if(!sound.active)toast('点击底栏喇叭即可试听');};$('#water-type').addEventListener('change',e=>{settings.water=e.target.value!=='off';if(settings.water)settings.waterType=e.target.value;sound.configure(settings);persist();hint();});$('#music').addEventListener('change',e=>{settings.music=e.target.value;sound.configure(settings);persist();hint();});$('#noise-type').addEventListener('change',e=>{settings.noiseType=e.target.value;sound.configure(settings);persist();hint();});document.querySelectorAll('[data-sound]').forEach(input=>input.addEventListener('change',()=>{settings[input.dataset.sound]=input.checked;sound.configure(settings);persist();hint();}));document.querySelectorAll('[data-vol]').forEach(input=>input.addEventListener('input',()=>{settings[input.dataset.vol]=Number(input.value);sound.configure(settings);scheduleSave();}));$('#volume').addEventListener('input',e=>{settings.volume=Number(e.target.value);sound.configure(settings);scheduleSave();});$('#fullscreen').addEventListener('click',async()=>{dialog.close();setZen(true);try{await document.documentElement.requestFullscreen();}catch{toast('已进入沉浸模式，此浏览器暂不支持全屏');}});}
+// ===== 安卓锁屏静态壁纸 + 10 秒循环视频导出（仅 androidHost && window.PondHost 渲染；Windows/网页不出现）=====
+let lockPreset='day';
+function lockscreenBlockHtml(){
+  const lockLive=!!(window.PondHost&&PondHost.isLockWallpaperActive&&PondHost.isLockWallpaperActive());
+  const thumb=(p,label)=>`<button type="button" class="lock-thumb${lockPreset===p?' selected':''}" data-lock="${p}" aria-pressed="${lockPreset===p?'true':'false'}"><img src="assets/lockscreen/${p}.webp" alt="${label}锁屏预览" loading="lazy"><span>${label}</span></button>`;
+  return `<div class="setting-row lockscreen-block"><div class="lock-head">锁屏壁纸<small>桌面是动态池塘，锁屏可选一张静态图；顶部已为锁屏时间留出空白。</small></div><p class="wp-status lock-status" id="lock-status"${lockLive?'':' hidden'}>${esc(lockWallpaperStatusText(lockLive))}</p><div class="lock-thumbs">${thumb('day','白天')}${thumb('night','夜晚')}</div><div class="lock-actions"><button type="button" id="set-lock-wallpaper" class="secondary">设为锁屏</button><button type="button" id="pick-lock-wallpaper" class="ghost">从相册选择</button></div><p class="lock-note">部分系统会弹确认框；只改锁屏、不动桌面壁纸。动态锁屏不支持直接设置，可在下方导出 10 秒循环视频后自行设为动态锁屏。部分机型（如 vivo）首次设置会连带改动桌面壁纸：若原桌面是静态图，App 会自动还原；若原桌面是动态壁纸，会提示并把上方「互动壁纸」的主按钮变为「恢复桌面动态壁纸」，点一次即可恢复。若桌面正被动态壁纸（如 vivo 主题）占用、系统不接受直接设锁屏，App 会把锁屏图存到相册 Pictures/SkyPond 并打开系统壁纸页，由你在那里选「锁屏」。若设置后桌面被系统一并改成静态（vivo 相册流程会这样），请在「互动壁纸」里点「设为互动壁纸」，在 vivo 预览页点「应用」并把选择应用范围选为「桌面」，即可恢复池塘动态壁纸，锁屏仍是这张静态图。</p></div>`;
+}
+function loopBlockHtml(){
+  return `<div class="setting-row loop-block"><div class="lock-head">导出 10 秒循环视频<small>导出后可自行在系统壁纸里设为动态锁屏；系统不开放 App 直接设置。视频无声，时长 10 秒，首尾不保证无缝。</small></div><div class="lock-actions"><button type="button" id="export-loop" class="secondary">导出 10 秒循环视频</button></div></div>`;
+}
+function ensureLoopOverlays(){
+  if(document.getElementById('loop-confirm'))return;
+  const mk=(id,html)=>{const d=document.createElement('dialog');d.id=id;d.className='loop-overlay';d.innerHTML=html;document.body.appendChild(d);return d;};
+  mk('loop-confirm',`<div class="loop-card" role="dialog" aria-modal="true" aria-label="导出循环视频确认"><h3>导出 10 秒循环视频</h3><p class="loop-text">将录制当前池塘画面 <b>10 秒</b>（无声），需要系统授予一次屏幕录制权限。录制期间请停留在池塘画面，结束后视频存入相册 <b>Movies/SkyPond</b>。</p><label class="loop-hide-row"><input type="checkbox" id="loop-hide-clock" checked><span>录制时隐藏时间卡片<small>默认开启；录制开始前顶部会出现 3 秒小胶囊，可临时切换，临时切换不改变此默认设置。</small></span></label><p class="loop-warn">视频为 10 秒片段，首尾不保证无缝；系统不开放 App 直接设置动态锁屏，需导出后自行在系统壁纸中选择。</p><div class="loop-actions"><button type="button" id="loop-confirm-cancel" class="secondary">取消</button><button type="button" id="loop-confirm-ok" class="primary">开始录制</button></div></div>`);
+  mk('loop-guide',`<div class="loop-card" role="dialog" aria-modal="true" aria-label="视频已导出"><h3>视频已存入相册</h3><p class="loop-text" id="loop-guide-path">Movies/SkyPond</p><p class="loop-warn">可在系统「壁纸 → 动态壁纸」中选择该视频设为锁屏。vivo 等机型若点「去系统壁纸设置」落到相册选图，请改选「动态壁纸」入口（系统壁纸页含动态壁纸列表）；也可在 系统设置 → 桌面、锁屏与壁纸 → 壁纸 中选择。</p><div class="loop-actions"><button type="button" id="loop-open-album" class="secondary">打开相册</button><button type="button" id="loop-open-wallpaper" class="secondary">去系统壁纸设置</button><button type="button" id="loop-guide-ok" class="primary">知道了</button></div></div>`);
+  // BUG-2：录制期不再创建任何自绘「正在录制」角标（旧角标节点已删除），避免角标被录进 mp4。
+  // BUG-3：录前顶部胶囊（3 秒可切换隐藏/显示时间卡）+ 录制中可点顶部热区唤回胶囊。
+  const cap=document.createElement('button');cap.id='loop-capsule';cap.type='button';cap.hidden=true;cap.setAttribute('aria-live','polite');document.body.appendChild(cap);
+  const hit=document.createElement('div');hit.id='loop-capsule-hit';hit.hidden=true;document.body.appendChild(hit);
+  cap.addEventListener('click',()=>{loopSession=loopSessionToggleClock(loopSession);renderLoopCapsule();applyLoopClockClass();});
+  hit.addEventListener('click',()=>{if(loopSession.active&&loopSession.phase==='recording'){loopSession=loopSessionSummon(loopSession);renderLoopCapsule();scheduleCapsuleFade();}});
+  document.getElementById('loop-confirm-cancel').addEventListener('click',closeLoopConfirm);
+  document.getElementById('loop-confirm-ok').addEventListener('click',startLoopRecording);
+  document.getElementById('loop-guide-ok').addEventListener('click',hideLoopGuide);
+  document.getElementById('loop-open-album').addEventListener('click',()=>{if(window.PondHost&&PondHost.openLoopVideo)PondHost.openLoopVideo(window.__loopUri||'');});
+  document.getElementById('loop-open-wallpaper').addEventListener('click',()=>{if(window.PondHost&&PondHost.openLockWallpaperSettings)PondHost.openLockWallpaperSettings();});
+}
+let loopSession=loopSessionEnd();
+let loopCapsuleTimer=null,loopFadeTimer=null;
+function openLoopConfirm(){ensureLoopOverlays();const g=document.getElementById('loop-guide');if(g&&g.open)g.close();const cb=document.getElementById('loop-hide-clock');if(cb)cb.checked=!!settings.loopHideClock;const c=document.getElementById('loop-confirm');if(c&&!c.open)c.showModal();}
+function closeLoopConfirm(){const c=document.getElementById('loop-confirm');if(c&&c.open)c.close();}
+function hideLoopGuide(){const g=document.getElementById('loop-guide');if(g&&g.open)g.close();restoreLoopSession();}
+function applyLoopClockClass(){document.body.classList.toggle('loop-hide-clock',!!(loopSession.active&&loopSession.clockHidden));}
+function renderLoopCapsule(){
+  const cap=document.getElementById('loop-capsule');
+  if(cap){
+    // arming（已发起授权、原生尚未 armed）阶段胶囊不出现；armed 后才展示。
+    if(!loopSession.active||loopSession.phase==='arming'){
+      cap.hidden=true;cap.classList.remove('show','fade');
+    }else{
+      cap.hidden=false;
+      cap.textContent=loopSession.hideClock?'显示时间卡':'隐藏时间卡';
+      cap.classList.toggle('show',!!loopSession.capsule);
+      cap.classList.toggle('fade',!loopSession.capsule);
+    }
+  }
+  const hit=document.getElementById('loop-capsule-hit');
+  if(hit)hit.hidden=!(loopSession.active&&loopSession.phase==='recording');
+}
+function scheduleCapsuleFade(){
+  clearTimeout(loopCapsuleTimer);clearTimeout(loopFadeTimer);
+  loopCapsuleTimer=setTimeout(()=>{
+    if(loopSession.phase==='capsule'){
+      // 录前胶囊：3s 到点先淡出，淡出完成（350ms）后才通知原生开始录制，保证首帧不含胶囊。
+      loopSession=loopSessionCapsuleFade(loopSession);
+      renderLoopCapsule();
+      loopFadeTimer=setTimeout(()=>{if(window.PondHost&&PondHost.beginLoopRecording)PondHost.beginLoopRecording();},LOOP_CAPSULE_FADE_MS);
+    }else if(loopSession.phase==='recording'){
+      loopSession=Object.assign({},loopSession,{capsule:false});
+      renderLoopCapsule();
+    }
+  },LOOP_CAPSULE_MS);
+}
+function startLoopRecording(){
+  const cb=document.getElementById('loop-hide-clock');
+  if(cb){settings.loopHideClock=!!cb.checked;persist();} // 仅确认层勾选态写回持久化；胶囊临时切换不写回。
+  closeLoopConfirm();
+  loopSession=loopSessionStart(settings.loopHideClock);
+  document.body.classList.add('loop-recording');
+  applyLoopClockClass();
+  renderLoopCapsule();
+  try{dialog.close();}catch{}
+  try{setZen(true);}catch{}
+  try{const rf=document.documentElement.requestFullscreen;if(rf){const p=rf.call(document.documentElement);if(p&&typeof p.catch==='function')p.catch(()=>{});}}catch{}
+  window.__loopUri='';
+  const fps=loopFps(effectiveQuality());
+  if(window.PondHost&&PondHost.exportLoopVideo){
+    PondHost.exportLoopVideo(fps); // 系统授权 + 服务就绪后原生回调 __pondLoopArmed，再走胶囊 3s→淡出→begin。
+  }else{
+    restoreLoopSession();toast('当前环境不支持录制，可改用系统自带录屏');
+  }
+}
+// 原生第一阶段就绪（投影授权完成、前台服务已起）：展示胶囊并开始 3s 倒计时。
+window.__pondLoopArmed=()=>{
+  if(!loopSession.active)return;
+  loopSession=loopSessionArmed(loopSession);
+  renderLoopCapsule();
+  scheduleCapsuleFade();
+};
+// 统一恢复：结束/取消/失败都走这里，移除录制态与时间卡隐藏态、清定时器、退出沉浸/全屏；会话隐藏态不写回 settings。
+function restoreLoopSession(){
+  clearTimeout(loopCapsuleTimer);clearTimeout(loopFadeTimer);
+  loopSession=loopSessionEnd();
+  document.body.classList.remove('loop-recording','loop-hide-clock');
+  renderLoopCapsule();
+  try{setZen(false);}catch{}
+  try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch{}
+}
+// BUG-1：锁屏设置结果带 meta（桌面连带/自动还原/需手动恢复动态壁纸）。
+let lockDesktopNeedsRestore=false;
+window.__pondLockResult=(ok,msg,meta)=>{
+  meta=meta||{};
+  const prev=lockDesktopNeedsRestore;
+  if(meta.needLiveRestore)lockDesktopNeedsRestore=true;
+  else if(meta.restoredSystem)lockDesktopNeedsRestore=false;
+  if(lockDesktopNeedsRestore!==prev)renderSettings(); // 按钮文案/小字随还原状态即时刷新
+  else if(typeof applyWallpaperCard==='function')applyWallpaperCard(); // 换了静态锁屏后锁屏状态行同步消失
+  toast(msg||(ok?'锁屏壁纸已设置':'设置失败'));
+};
+window.__pondLoopResult=(r)=>{
+  r=r||{};
+  restoreLoopSession();
+  if(r.ok){
+    window.__loopUri=r.uri||'';
+    ensureLoopOverlays();
+    const p=document.getElementById('loop-guide-path');if(p)p.textContent='Movies/SkyPond · '+(r.fileName||'');
+    const c=document.getElementById('loop-confirm');if(c&&c.open)c.close();
+    const g=document.getElementById('loop-guide');if(g&&!g.open)g.showModal();
+  }else{
+    toast(r.error||'当前系统不支持录制，可改用系统自带录屏');
+  }
+};
+// ===== 1.3.1 第十轮（仅安卓）：状态感知的「互动壁纸」卡 + 「互动方式」设置 =====
+// 「互动壁纸」卡：状态行（半亩方塘（动态）/ 其他壁纸）+ 主按钮按状态切换（设为互动壁纸 → 系统预览；关闭互动壁纸 → 系统壁纸页）。
+function wallpaperBlockHtml(){
+  const active=!!PondHost.isWallpaperActive();
+  const lockLive=!!(PondHost.isLockWallpaperActive&&PondHost.isLockWallpaperActive());
+  const engine=wallpaperEngineText(active,PondHost.wallpaperStatus?PondHost.wallpaperStatus():'');
+  const btn=wallpaperButtonText(active,lockDesktopNeedsRestore);
+  return `<div class="setting-row wallpaper-block"><div class="wp-head">互动壁纸<small>把池塘设为手机桌面的动态背景，轻点桌面空白处就能和鱼互动。</small></div>`
+    +`<p class="wp-status" id="wp-status">${wallpaperStatusText(active)}</p>`
+    +`<p class="wp-engine" id="wp-engine"${engine?'':' hidden'}>${esc(engine)}</p>`
+    +`<div class="lock-actions wp-actions"><button type="button" id="set-wallpaper" class="${active?'ghost':'secondary'}">${btn}</button></div>`
+    +`<p class="lock-note wp-close-note" id="wp-close-note"${active?'':' hidden'}>${wallpaperCloseNoteText(lockLive)}</p>`
+    +(lockDesktopNeedsRestore&&!active?`<p class="lock-note" id="wp-restore-hint">检测到首次设置锁屏连带改动了桌面，点上方按钮重新设为池塘动态壁纸。</p>`:'')
+    +`<p class="lock-note wp-scope-tip" id="wp-scope-tip">在 vivo 预览页选择应用范围时请选「桌面」；选「锁屏与桌面」会把锁屏也换成动态壁纸，已设的静态锁屏图会被覆盖。</p>`
+    +`</div>`;
+}
+// 「互动方式」一行：投喂（默认）/ 观鱼，两个胶囊按钮，选中态随 interact 变化（syncInteractUI 同步）。
+function interactBlockHtml(){
+  const pill=(v,title,desc)=>{const on=(interact===v);return `<button type="button" class="interact-pill${on?' selected':''}" data-interact="${v}" role="radio" aria-checked="${on?'true':'false'}" aria-pressed="${on?'true':'false'}"><b>${title}</b><small>${desc}</small></button>`;};
+  return `<div class="setting-row interact-block"><div class="wp-head">互动方式<small>点水面时池塘怎么回应；App 与桌面互动壁纸同步</small></div><div class="interact-pills" role="radiogroup" aria-label="互动方式">${pill('feed','投喂','点水面投下鱼食')}${pill('watch','观鱼','不投食，点水惊得鱼儿散开')}</div></div>`;
+}
+// 从系统壁纸页/预览页回来（App onResume → __pondWallpaperRefresh；页面 visibilitychange）就地刷新卡片，不重绘整个面板（保留滚动位置）。
+function applyWallpaperCard(){
+  if(!(androidHost&&window.PondHost))return;
+  const active=!!PondHost.isWallpaperActive();
+  const status=$('#wp-status');if(status)status.textContent=wallpaperStatusText(active);
+  const engine=wallpaperEngineText(active,PondHost.wallpaperStatus?PondHost.wallpaperStatus():'');
+  const e=$('#wp-engine');if(e){if(engine){e.textContent=engine;e.hidden=false;}else{e.hidden=true;}}
+  const b=$('#set-wallpaper');if(b){b.textContent=wallpaperButtonText(active,lockDesktopNeedsRestore);b.classList.toggle('ghost',active);b.classList.toggle('secondary',!active);}
+  const lockLive=!!(PondHost.isLockWallpaperActive&&PondHost.isLockWallpaperActive());
+  const ls=$('#lock-status');if(ls){const t=lockWallpaperStatusText(lockLive);if(t){ls.textContent=t;ls.hidden=false;}else{ls.hidden=true;}}
+  const note=$('#wp-close-note');if(note){note.hidden=!active;note.textContent=wallpaperCloseNoteText(lockLive);}
+  const rh=$('#wp-restore-hint');if(rh)rh.hidden=!(lockDesktopNeedsRestore&&!active);
+}
+// 系统切换壁纸是异步的：从 vivo 预览页点「应用 → 桌面」回来的第一次 onResume，getWallpaperInfo() 可能仍是旧值（真机 r11 实测 stale「未启用」）。
+// 所以立即刷一次后还要延迟复核几次，直到状态落定；重复调用会先清掉旧定时器，不叠加。
+let wpCardTimers=[];
+function refreshWallpaperCard(){
+  if(!(androidHost&&window.PondHost))return;
+  applyWallpaperCard();
+  wpCardTimers.forEach(clearTimeout);
+  wpCardTimers=[500,1200,2500,4500,7000].map(ms=>setTimeout(applyWallpaperCard,ms));
+}
+window.__pondWallpaperRefresh=refreshWallpaperCard;
+function renderSettings(){$('#panel-content').innerHTML=`<p class="description">将这半亩方塘，变成你独有的天光云影。</p><div class="setting-row"><div>诗句<small>切换天气或季节时随机，也可点击左侧诗句或此按钮换一句</small></div><button id="next-verse" class="secondary" type="button">换一句</button></div><div class="setting-row"><div>游动速度<small>慢一点，也是一种生活</small></div><input id="swim-speed" type="range" aria-label="游动速度" min="0.3" max="2" step="0.1" value="${settings.speed}"/></div>${[['turtles','小乌龟','两位慢悠悠的池塘住客'],['crabs','小螃蟹','在池边石头上横着走，一有动静就钻进水里'],['silverCarp','青鲢鱼','银鳞结伴，穿梭于锦鲤之间'],['butterflies','蝴蝶与蜻蜓','晴日蝶舞，蜻蜓点水，夜里萤火点点'],['names','显示锦鲤名字','在水面认出你的每一位朋友'],['weatherFloat','右上角信息卡片','时间、农历、节气、天气、寄语与诗词都在右上角显示']].filter(([k])=>!androidHost||k!=='weatherFloat').map(([k,n,d])=>`<div class="setting-row"><div>${n}<small>${d}</small></div><input data-setting="${k}" type="checkbox" aria-label="${n}" ${settings[k]?'checked':''}/></div>`).join('')}${androidHost?`<div class="setting-row android-clock-head"><div>时间位置<small>在池塘画面里直接拖动时间卡片；默认停在 Dock 正上方。拖动后点底部「设为默认」可记住，长按「设为默认」可清除。</small></div><button type="button" id="clock-adjust-open" class="secondary">调整位置</button></div>`:''}<div class="setting-row"><div>画面品质<small>节能模式限制至 30 帧；入夜自动切到节能档，可手动改回 60 帧</small></div><select id="quality" aria-label="画面品质"><option value="high" ${effectiveQuality()==='high'?'selected':''}>细腻 · 60 帧</option><option value="eco" ${effectiveQuality()==='eco'?'selected':''}>节能 · 30 帧</option></select></div><h3>声音</h3><div class="setting-row"><div>总音量<small>底栏喇叭可随时开关全部声音</small></div><input id="volume" type="range" aria-label="总音量" min="0" max="1" step="0.05" value="${settings.volume}"/></div><div class="setting-row"><div>水声<small>池畔流水，独立于天气</small></div><div class="sound-ctl"><input data-vol="waterVol" type="range" aria-label="水声音量" min="0" max="1" step="0.05" value="${settings.waterVol}"/><select id="water-type" aria-label="水声">${[['stream','溪流潺潺'],['spring','山泉叮咚'],['cascade','叠水瀑声'],['lapping','池水轻漾'],['bamboo','竹筒惊鹿'],['off','关闭']].map(([v,n])=>`<option value="${v}" ${(settings.water?settings.waterType:'off')===v?'selected':''}>${n}</option>`).join('')}</select></div></div>${[['weatherSound','weatherVol','天气环境音','晴有鸟鸣、阴闻布谷、雨落池塘、雪有寒鸦、夏夜虫蛙']].map(([k,v,n,d])=>`<div class="setting-row"><div>${n}<small>${d}</small></div><div class="sound-ctl"><input data-vol="${v}" type="range" aria-label="${n}音量" min="0" max="1" step="0.05" value="${settings[v]}"/><input data-sound="${k}" type="checkbox" aria-label="${n}" ${settings[k]?'checked':''}/></div></div>`).join('')}<div class="setting-row"><div>禅意音乐<small>稀疏几声，不扰清静</small></div><div class="sound-ctl"><input data-vol="musicVol" type="range" aria-label="禅意音乐音量" min="0" max="1" step="0.05" value="${settings.musicVol}"/><select id="music" aria-label="禅意音乐">${[['guqin','古琴'],['bowl','颂钵'],['chimes','风铃'],['off','关闭']].map(([v,n])=>`<option value="${v}" ${settings.music===v?'selected':''}>${n}</option>`).join('')}</select></div></div><div class="setting-row"><div>白噪声<small>学习工作时的专注背景音，连续稳定不打扰</small></div><div class="sound-ctl"><input data-vol="noiseVol" type="range" aria-label="白噪声音量" min="0" max="1" step="0.05" value="${settings.noiseVol}"/><select id="noise-type" aria-label="专注背景音"><option value="off" ${settings.noiseType==='off'?'selected':''}>关闭</option><optgroup label="基础噪声">${[['white','白噪声'],['pink','粉噪声'],['brown','棕噪声']].map(([v,n])=>`<option value="${v}" ${settings.noiseType===v?'selected':''}>${n}</option>`).join('')}</optgroup>${PondAudio.CUSTOM_SOUNDS.length?`<optgroup label="我的音频">${PondAudio.CUSTOM_SOUNDS.map(s=>`<option value="${s.id}" ${settings.noiseType===s.id?'selected':''}>${s.name}</option>`).join('')}</optgroup>`:''}</select></div></div><div class="setting-row"><div>互动水声<small>投喂、吞食与轻点水面的声音</small></div><input data-sound="sfx" type="checkbox" aria-label="互动水声" ${settings.sfx?'checked':''}/></div>${window.PondHost?wallpaperBlockHtml():''}${androidHost&&window.PondHost?interactBlockHtml():''}${androidHost&&window.PondHost?lockscreenBlockHtml():''}${androidHost&&window.PondHost?loopBlockHtml():''}<div class="form-actions"><span class="small-note">锦鲤和投喂记录会自动保存在此设备</span><button id="fullscreen" class="secondary">全屏观鱼</button></div><div class="dialog-footer">空格：在池塘中央投喂（先点水面）<br>H：隐藏 / 显示界面 · Esc：退出面板或沉浸模式</div>`;$('#set-wallpaper')?.addEventListener('click',()=>{if(!window.PondHost)return;if(PondHost.isWallpaperActive()){if(PondHost.openWallpaperSettings)PondHost.openWallpaperSettings();else if(PondHost.openLockWallpaperSettings)PondHost.openLockWallpaperSettings();}else PondHost.setWallpaper();});
+  document.querySelectorAll('[data-interact]').forEach(b=>b.addEventListener('click',()=>{if(!androidHost)return;setInteract(b.dataset.interact);toast(interact==='watch'?'互动方式：观鱼 · 桌面壁纸点水也只惊不喂':'互动方式：投喂 · 桌面壁纸点水会投下鱼食');}));
+document.querySelectorAll('.lock-thumb').forEach(b=>b.addEventListener('click',()=>{lockPreset=b.dataset.lock;document.querySelectorAll('.lock-thumb').forEach(x=>{const on=x===b;x.classList.toggle('selected',on);x.setAttribute('aria-pressed',on?'true':'false');});}));
+$('#set-lock-wallpaper')?.addEventListener('click',()=>{if(window.PondHost&&PondHost.setLockWallpaper)PondHost.setLockWallpaper(lockPreset);});
+$('#pick-lock-wallpaper')?.addEventListener('click',()=>{if(window.PondHost&&PondHost.pickLockWallpaper)PondHost.pickLockWallpaper();});
+$('#export-loop')?.addEventListener('click',()=>openLoopConfirm());$('#next-verse').addEventListener('click',()=>pickVerse(true));$('#swim-speed').addEventListener('input',e=>{settings.speed=Number(e.target.value);scheduleSave();});document.querySelectorAll('[data-setting]').forEach(input=>input.addEventListener('change',()=>{settings[input.dataset.setting]=input.checked;if(input.dataset.setting==='silverCarp'){simulation.residentsOn=settings.silverCarp;simulation.residents.forEach(f=>f.spriteReady=false);uploadSprites();updateMeta();}renderWeatherFloat();persist();}));
+$('#quality').addEventListener('change',e=>{const v=e.target.value;if(settings.night){settings.quality=v;settings.nightEco=v!=='high';}else{settings.quality=v;settings.nightEco=true;}resize();persist();});const hint=()=>{if(!sound.active)toast('点击底栏喇叭即可试听');};$('#water-type').addEventListener('change',e=>{settings.water=e.target.value!=='off';if(settings.water)settings.waterType=e.target.value;sound.configure(settings);persist();hint();});$('#music').addEventListener('change',e=>{settings.music=e.target.value;sound.configure(settings);persist();hint();});$('#noise-type').addEventListener('change',e=>{settings.noiseType=e.target.value;sound.configure(settings);persist();hint();});document.querySelectorAll('[data-sound]').forEach(input=>input.addEventListener('change',()=>{settings[input.dataset.sound]=input.checked;sound.configure(settings);persist();hint();}));document.querySelectorAll('[data-vol]').forEach(input=>input.addEventListener('input',()=>{settings[input.dataset.vol]=Number(input.value);sound.configure(settings);scheduleSave();}));$('#volume').addEventListener('input',e=>{settings.volume=Number(e.target.value);sound.configure(settings);scheduleSave();});$('#fullscreen').addEventListener('click',async()=>{dialog.close();setZen(true);try{await document.documentElement.requestFullscreen();}catch{toast('已进入沉浸模式，此浏览器暂不支持全屏');}});}
 function setZen(value){zen=value;document.body.classList.toggle('zen',zen);const floatEl=$('#weather-float');document.querySelectorAll('.ui').forEach(el=>{if(el!==floatEl)el.inert=zen;});$('#exit-zen').hidden=!zen;$('#zen-button').setAttribute('aria-label',zen?'退出沉浸模式':'进入沉浸模式');}
 $('#zen-button').addEventListener('click',()=>setZen(true));$('#exit-zen').addEventListener('click',()=>{setZen(false);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});});
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if(e.key==='Escape'&&!dialog.open)setZen(false);if(e.key.toLowerCase()==='h'&&!dialog.open)setZen(!zen);});
@@ -466,12 +1127,12 @@ async function syncSound(){if(soundSyncing)return sound.active;soundSyncing=true
 async function toggleSound(){try{settings.soundOn=!sound.active;const on=await sound.setActive(settings.soundOn);updateSoundButton(on);toast(on?'声音已开启，可在设置里分别调节水声、环境音与音乐':'声音已关闭');persist();}catch{toast('当前浏览器无法播放声音');}}
 $('#sound-button').addEventListener('click',toggleSound);
 if(settings.soundOn)syncSound();
-document.addEventListener('visibilitychange',()=>{last=0;if(sound.context&&sound.active){if(document.hidden)sound.context.suspend();else sound.context.resume();}if(document.hidden)persist();});
+document.addEventListener('visibilitychange',()=>{last=0;if(sound.context&&sound.active){if(document.hidden)sound.context.suspend();else sound.context.resume();}if(document.hidden)persist();else if(typeof refreshWallpaperCard==='function')refreshWallpaperCard();});
 addEventListener('pagehide',persist);
 function setPausedState(value){paused=!!value;last=0;if(sound.context&&sound.active){if(paused)sound.context.suspend();else sound.context.resume();}}
 // For a host app (the Windows tray icon): switch weather, night or sound, pause the pond, read the current state.
 window.pondControl={
-  set(o={}){const nightWas=settings.night;if(typeof o.night==='boolean'||o.dayPhase!==undefined||o.moonPhase!==undefined)slowTone();if(['sunny','cloudy','rain','snow'].includes(o.weather)){stopFollowing(true);settings.weather=o.weather;weatherRequest++;}if(typeof o.night==='boolean'){stopFollowing(true);settings.night=o.night;}if(['new','quarter','full','none'].includes(o.moonPhase)){stopFollowing(true);settings.moonPhase=o.moonPhase;}if(['dawn','noon','slant','dusk'].includes(o.dayPhase)){stopFollowing(true);settings.dayPhase=o.dayPhase;}if(SEASONS.some(([id])=>id===o.season)){stopFollowing(true);settings.background=o.season;applyBackground(true);}if(typeof o.soundOn==='boolean'){settings.soundOn=o.soundOn;syncSound();}if(settings.night!==nightWas)resize();applyWeather();pickVerse(false);persist();if(activePanel==='weather')renderWeather();return this.state();},
+  set(o={}){const nightWas=settings.night;if(typeof o.night==='boolean'||o.dayPhase!==undefined||o.moonPhase!==undefined)slowTone();if(['sunny','cloudy','rain','snow'].includes(o.weather)){stopFollowing(true);settings.weather=o.weather;weatherRequest++;}if(typeof o.night==='boolean'){stopFollowing(true);settings.night=o.night;settings.nightEco=nextNightEco(nightWas,settings.night,settings.nightEco);}if(['new','quarter','full','none'].includes(o.moonPhase)){stopFollowing(true);settings.moonPhase=o.moonPhase;}if(['dawn','noon','slant','dusk'].includes(o.dayPhase)){stopFollowing(true);settings.dayPhase=o.dayPhase;}if(SEASONS.some(([id])=>id===o.season)){stopFollowing(true);settings.background=o.season;applyBackground(true);}if(typeof o.soundOn==='boolean'){settings.soundOn=o.soundOn;syncSound();}if(settings.night!==nightWas)resize();applyWeather();pickVerse(false);persist();if(activePanel==='weather')renderWeather();return this.state();},
   pause(value){setPausedState(value);return this.state();},
   // 宿主（Windows 托盘）直接打开某个面板：fish / weather / settings
   open(panel){if(['fish','weather','settings'].includes(panel))openPanel(panel);return activePanel;},
@@ -479,6 +1140,7 @@ window.pondControl={
   state(){return{weather:settings.weather,night:settings.night,moonPhase:settings.moonPhase,dayPhase:settings.dayPhase,season:settings.background,autoWeather:settings.autoWeather,autoNow:settings.followNow,nowAt:settings.nowAt,nowOffset:settings.nowOffset,soundOn:sound.active,paused,fish:simulation.fish.length,queue:queue.length,fry:simulation.fish.filter(f=>f.fry).length};}
 };
 // A tap on the live wallpaper (CSS px): food while there is room for more, otherwise just a ripple that stirs the koi.
-window.pondTap=(x,y)=>{if(!scene)return;if(simulation.food.length<=160){feedMode=true;feedAt(x,y);}else{scene.startle(x,y);scene.drop(x,y,9*scene.scale,.9);simulation.scare(x,y,170*scene.scale);}};
+// 点壁纸：安卓按存档互动方式走（watch 只惊不喂；feed 照旧投喂，鱼食过密只起涟漪）；非安卓行为与 1.3.0 完全一致。
+window.pondTap=(x,y)=>{if(clockAdjusting)return;if(!scene)return;const action=pondTapAction(interact,simulation.food.length,androidHost);if(action==='feed'){feedMode=true;feedAt(x,y);}else{scene.startle(x,y);scene.drop(x,y,9*scene.scale,.9);simulation.scare(x,y,170*scene.scale);if(action==='watch')sound.tap();}};
 // Wallpaper Engine web wallpaper lifecycle and editable properties.
 window.wallpaperPropertyListener={applyGeneralProperties(properties){if(properties.fps)hostFps=clamp(Number(properties.fps)||60,1,144);},applyUserProperties(properties){if(properties.weather&&['sunny','cloudy','rain','snow'].includes(properties.weather.value)){settings.followNow=false;settings.autoWeather=false;settings.weather=properties.weather.value;weatherRequest++;}if(properties.speed)settings.speed=clamp(Number(properties.speed.value)||1,.3,2);if(properties.showui)setZen(!properties.showui.value);for(const [p,k] of [['water','water'],['weathersound','weatherSound']])if(properties[p])settings[k]=!!properties[p].value;if(properties.rainamount)settings.rainAmount=clamp(Number(properties.rainamount.value)||0,0,1);if(properties.snowamount)settings.snowAmount=clamp(Number(properties.snowamount.value)||0,0,1);if(properties.watertype&&PondAudio.WATERS.includes(properties.watertype.value))settings.waterType=properties.watertype.value;if(properties.music&&PondAudio.MUSIC.includes(properties.music.value))settings.music=properties.music.value;if(properties.noise&&PondAudio.NOISE_TYPES.includes(properties.noise.value))settings.noiseType=properties.noise.value;if(properties.volume)settings.volume=clamp(Number(properties.volume.value)||0,0,1);applyWeather();if(properties.sound&&!!properties.sound.value!==sound.active)toggleSound();},setPaused:setPausedState};

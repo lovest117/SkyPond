@@ -9,6 +9,14 @@
     <!-- The pond is meant to live on the home screen as a live wallpaper. -->
     <uses-feature android:name="android.software.live_wallpaper" android:required="true" />
 
+    <!-- B：一键设置锁屏静态壁纸（WallpaperManager.FLAG_LOCK）。 -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- C：10 秒循环视频导出（MediaProjection 前台服务 + 通知 + 旧系统写公共 Movies）。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/icon"
@@ -38,5 +46,10 @@
             </intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper" />
         </service>
+        <!-- C：录屏前台服务，mediaProjection 类型，不对外导出。 -->
+        <service
+            android:name=".LoopRecordService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
     </application>
 </manifest>

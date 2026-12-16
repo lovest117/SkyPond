@@ -10,7 +10,8 @@ const CORE = [
   '/project.json', '/manifest.json',
   '/assets/pond.webp', '/assets/pond-spring.webp', '/assets/pond-summer.webp',
   '/assets/pond-autumn.webp', '/assets/pond-winter.webp',
-  '/assets/favicon.svg', '/assets/app-icon-192.png', '/assets/app-icon-512.png'
+  '/assets/favicon.svg', '/assets/app-icon-192.png', '/assets/app-icon-512.png',
+  '/assets/seal.webp', '/assets/seal-128.webp'
 ];
 
 self.addEventListener('install', event => {

@@ -19,6 +19,7 @@ import android.graphics.ColorSpace;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.hardware.HardwareBuffer;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
@@ -32,6 +33,8 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.service.wallpaper.WallpaperService;
 import android.util.Log;
+import android.view.Display;
+import android.view.DisplayCutout;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -43,6 +46,8 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 public class PondWallpaperService extends WallpaperService {
     static final String TAG = "SkyPond";
@@ -200,7 +205,7 @@ public class PondWallpaperService extends WallpaperService {
         private void attachWeb() {
             web = PondWeb.create(presentation.getContext(), "wallpaper", new WebViewClient() {
                 @Override
-                public void onPageFinished(WebView view, String url) { applyVisibility(); }
+                public void onPageFinished(WebView view, String url) { applyVisibility(); pushCutoutInsets(); }
 
                 // If the system reclaims the renderer, build the pond again rather than leave the wallpaper blank.
                 @Override
@@ -232,6 +237,30 @@ public class PondWallpaperService extends WallpaperService {
                 web.evaluateJavascript("window.pondControl&&pondControl.pause(true)", null);
                 web.onPause();
             }
+        }
+
+        // 壁纸没有 Activity/WindowInsets 回调：经 WindowManager 默认 Display 取物理屏挖孔矩形（API29+），
+        // 注入 --cutout-* 让网页精确避让；取不到（API28/厂商不上报/异常）时注入 count=0，网页时间卡顶部回退固定 2px（壁纸不注入 --safe-top）。
+        // 壁纸跑在与物理屏同尺寸、同 density 的私有虚拟显示上，故偏移为 0、坐标可直接换算。
+        @SuppressWarnings("deprecation") // getDefaultDisplay() 在 API30 弃用，但 minSdk24 下取默认 Display 仍需它，行为正确。
+        private void pushCutoutInsets() {
+            if (web == null) return;
+            List<Rect> rects = new ArrayList<>();
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+                    Display d = wm != null ? wm.getDefaultDisplay() : null;
+                    DisplayCutout cut = d != null ? d.getCutout() : null;
+                    if (cut != null) {
+                        List<Rect> rs = cut.getBoundingRects();
+                        if (rs != null) rects.addAll(rs);
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // 某些 ROM/虚拟显示下 getCutout 可能抛异常：按“无挖孔数据”处理，不影响壁纸运行。
+            }
+            float density = getResources().getDisplayMetrics().density;
+            web.evaluateJavascript(PondWeb.buildCutoutJs(rects, density, 0, 0), null);
         }
 
         // A tap on empty home-screen space: the launcher reports it, and the koi come for food.
