@@ -31,7 +31,7 @@
 - `node --test tests/*.test.cjs`：全量通过（226/226）。
 - Windows 发布包：`dist/SkyPond-1.3.9-Windows.zip`，`SkyPond.exe` FileVersion **1.3.9.0**（以实际 CI 资产为准）；本地 live `D:\Apps\SkyPond` 已用官方 CI 包替换并验证启动、壁纸挂载、标题/托盘版本与图标。
 - Web 发布包：`dist/SkyPond-1.3.9-Web.zip`（含更新后的 `assets/app-icon*.png`、`favicon.svg`、`?v=137` 页面与 `sw.js`）。
-- Android 最终 APK：`dist/SkyPond-1.3.4-Android.apk`，versionName 1.3.4 / versionCode 22，包名 **panda.skypond.app**，独立测试签名；真机（vivo V2309A，Android 15）共存安装、启动器新图标、竖横屏、投喂/撩拨/落花三态、落花触水、夜间捞月、设置页与 logcat 无应用崩溃均已核对，详见 `docs/release-notes-1.3.4-android.md`。
+- Android 最终 APK：`dist/SkyPond-1.3.4-Android.apk`，versionName 1.3.4 / versionCode 22，包名 **panda.skypond.app**，独立测试签名；已在 Android 14 模拟器完成安装、启动器新图标、竖横屏、投喂/撩拨/落花三态、落花触水、设置页与 logcat 无应用崩溃冒烟；**本轮 vivo 真机未接入（adb 无设备），真机共存/旧包数据检查与卸载待设备接入后补验**，详见 `docs/release-notes-1.3.4-android.md`。
 - 最终资产 SHA-256 见 Release 附带的 `SHA256SUMS.txt`；百度网盘与夸克网盘同步更新最新包与校验和，并清理旧版本与旧包名 APK。
 
 ## 三、已知说明

@@ -32,13 +32,14 @@
 
 - 自动化：`node scripts/version.mjs check` 通过；`node --test tests/*.test.cjs` **226/226 通过**（含 v140 图标派生哈希与 Android 新包名结构断言）。
 - 构建：Linux 工具链（aapt2 / javac / d8 / zipalign / apksigner，JDK 17、Build Tools 34、Platform 34）产出 `SkyPond-1.3.4-Android.apk`；`aapt dump badging` 核对 `package: name='panda.skypond.app' versionCode='22' versionName='1.3.4'`。
-- 真机（vivo V2309A，Android 15 / SDK 35，1260×2800）：
-  - 与旧包 `com.skypond.koipond` 共存安装验证新包：启动器图标为 v140 新图标、应用名「半亩方塘」、包名 `panda.skypond.app`、版本 1.3.4/22；竖屏/横屏切换、投喂/撩拨/落花三态、落花触水、夜间捞月、设置面板、重启保持与基本互动正常；logcat 无应用侧 FATAL/AndroidRuntime/JS Uncaught。
-  - 新包通过后检查旧包 `com.skypond.koipond` 测试数据并卸载旧包，桌面仅保留新包图标。
-  - 证据截图/日志目录：`docs/mockups/v139-real-device/`（本地证据，不随发布包提交）。
+- Android 14 模拟器（LDPlayer，API 34，1080×1920）冒烟通过：
+  - 安装后 `pm list packages` / `dumpsys package` 显示包名 `panda.skypond.app`、versionName 1.3.4 / versionCode 22；`MainActivity` 正常启动，启动器图标显示 v140 新图标（红鲤、黄鲤完整无裁切），应用名「半亩方塘」；
+  - 竖屏/横屏切换、投喂/撩拨/落花三态、落花触水、设置面板与返回均正常；logcat 无应用侧 FATAL EXCEPTION / AndroidRuntime / JS Uncaught。
+  - 证据截图/日志目录：`docs/mockups/v139-android-emulator/`（本地证据，不随发布包提交）。
+- **真机验收阻塞**：当前电脑与云主机均未检测到已接入的 vivo V2309A（`adb devices` 无设备、Windows 无 vivo USB 设备），因此本轮**未能完成真机共存安装、旧包 `com.skypond.koipond` 数据检查/卸载与桌面双图标清理**；待设备接入后补验。请勿将模拟器冒烟视为真机验收。
 
 ## 三、最终包产物
 
 - APK：`SkyPond-1.3.4-Android.apk`（版本 1.3.4 / versionCode 22 / `panda.skypond.app`，独立测试签名）。
 - 最终 SHA-256 与文件大小见 Release 附件 `SHA256SUMS.txt` 及最终发布汇报。
-- 旧包名 APK（`SkyPond-1.3.3-Android.apk`）已从网盘旧版目录清理；本地临时调试包清理。
+- 旧包名 APK（`SkyPond-1.3.3-Android.apk`）从网盘旧版目录清理；本地临时调试包清理。
