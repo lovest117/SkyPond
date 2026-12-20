@@ -20,19 +20,19 @@
   <meta property="og:image:height" content="360" />
   <meta property="og:locale" content="zh_CN" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="stylesheet" href="style.css?v=130" />
-  <script src="core.js?v=130" defer></script>
-  <script src="art.js?v=130" defer></script>
-  <script src="gl.js?v=130" defer></script>
-  <script src="scene.js?v=130" defer></script>
-  <script src="now.js?v=130" defer></script>
-  <script src="cities.js?v=130" defer></script>
-  <script src="audio.js?v=130" defer></script>
+  <link rel="stylesheet" href="style.css?v=136" />
+  <script src="core.js?v=136" defer></script>
+  <script src="art.js?v=136" defer></script>
+  <script src="gl.js?v=136" defer></script>
+  <script src="scene.js?v=136" defer></script>
+  <script src="now.js?v=136" defer></script>
+  <script src="cities.js?v=136" defer></script>
+  <script src="audio.js?v=136" defer></script>
   <script>
     // Only a file:// page needs the embedded backdrop: there the external WebP would taint the canvas/WebGL texture.
-    if (location.protocol === 'file:') document.write('<script src="assets/pond-data.js?v=130" defer><\/script>');
+    if (location.protocol === 'file:') document.write('<script src="assets/pond-data.js?v=136" defer><\/script>');
   </script>
-  <script src="app.js?v=130" defer></script>
+  <script src="app.js?v=136" defer></script>
   <script>
     // 只在托管站点注册离线缓存；Windows 的 pond.local 与 file:// 直开不启用它。
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !location.hostname.endsWith('.local')) {
@@ -44,7 +44,7 @@
   <main id="pond" aria-label="锦鲤池塘">
     <div class="pond-bed" aria-hidden="true"></div>
     <div class="water-tint" aria-hidden="true"></div>
-    <canvas id="world" tabindex="0" aria-label="交互池塘：点击水面投喂锦鲤，按空格在中央投喂"></canvas>
+    <canvas id="world" tabindex="0" aria-label="交互池塘：点击水面按当前技能互动，按空格在中央互动"></canvas>
     <div class="vignette" aria-hidden="true"></div>
     <canvas id="labels" aria-hidden="true"></canvas>
     <header class="masthead ui">
@@ -54,12 +54,14 @@
     <aside class="weather-float ui" id="weather-float" hidden aria-label="四时四季">
       <div class="wf-main">
         <time id="clock" class="wf-clock"><span class="fc-d">0</span><span class="fc-d">0</span><span class="fc-sep">:</span><span class="fc-d">0</span><span class="fc-d">0</span></time>
-        <div class="wf-dates">
-          <div id="calendar"></div>
-          <div id="lunar"></div>
-          <div id="solar-term"></div>
+        <div class="wf-side">
+          <div class="wf-dates">
+            <div id="calendar"></div>
+            <div id="lunar"></div>
+            <div id="solar-term"></div>
+          </div>
+          <div class="wf-weather"><span id="weather-symbol"></span><span id="temperature"></span></div>
         </div>
-        <div class="wf-weather"><span id="weather-symbol"></span><span id="temperature"></span></div>
         <button class="wf-gear icon-button" id="wf-gear" type="button" data-panel="weather" aria-label="四时设置：四季、昼夜、天象与位置" data-icon="season"></button>
       </div>
       <button class="daily-quote" id="daily-quote" type="button" aria-label="每日寄语，点击换一句"><span id="daily-quote-text">今日 · 心闲池自静</span></button>
@@ -68,14 +70,15 @@
         <span id="weather-note" class="wf-verse"></span>
       </div>
     </aside>
-    <div class="verse ui" id="verse" role="button" tabindex="0" aria-label="点击换一句诗"><span></span><span></span><i>半 亩</i></div>
+    <div class="verse ui" id="verse" role="button" tabindex="0" aria-label="点击换一句诗"><span></span><span></span><i>半 亩</i><img class="verse-seal" src="assets/seal.webp" srcset="assets/seal-128.webp 128w, assets/seal.webp 256w" sizes="40px" alt="" aria-hidden="true" decoding="async" /></div>
     <div class="pond-meta ui"><span class="status-dot"></span><span id="fish-count">24 尾锦鲤，悠然自得</span><span class="meta-divider"></span><span id="fed-count">今日投喂 0 次</span></div>
     <div class="bottom-ui ui">
       <p class="pond-hint" id="pond-hint">轻点水面，投下一点欢喜</p>
       <nav class="dock" aria-label="池塘工具">
-        <button id="feed-button" class="dock-button active" aria-pressed="true"><span data-icon="feed"></span><span>投喂</span></button>
+        <button id="feed-button" class="dock-button dock-skill active" type="button" aria-label="当前技能：投喂，点击切换为撩拨" title="当前技能：投喂，点击切换为撩拨" aria-pressed="true"><span id="feed-icon" data-icon="feed"></span><span id="feed-label">投喂</span><span class="interact-dots" aria-hidden="true"><i></i><i></i><i></i></span></button>
+        <button id="petal-button" class="dock-button dock-action" type="button" aria-label="落花" title="落花" aria-pressed="false"><span data-icon="petal"></span><span class="dock-label-full">落花</span><span class="dock-label-short">落花</span></button>
         <span class="dock-divider"></span>
-        <button class="dock-button" data-panel="fish"><span data-icon="fish"></span><span>我的锦鲤</span></button>
+        <button class="dock-button" data-panel="fish"><span data-icon="fish"></span><span>锦鲤</span></button>
         <button class="dock-button" data-panel="weather"><span data-icon="sun"></span><span>四时</span></button>
         <span class="dock-divider"></span>
         <button id="sound-button" class="dock-button compact" aria-label="开启声音" aria-pressed="false"><span data-icon="sound-off"></span></button>
@@ -91,11 +94,11 @@
         </div>
       </div>
     </div>
-    <button id="exit-zen" class="zen-exit" hidden>退出沉浸 <kbd>Esc</kbd></button>
+    <button id="exit-zen" class="zen-exit" hidden><span>退出沉浸</span><kbd class="zen-esc">Esc</kbd></button>
     <div id="toast" role="status" aria-live="polite"></div>
   </main>
   <dialog id="panel" aria-labelledby="panel-title">
-    <div class="panel-header"><div><span class="eyebrow" id="panel-eyebrow">MY LITTLE POND</span><h2 id="panel-title">我的锦鲤</h2></div><button class="icon-button close-panel" aria-label="关闭面板" data-icon="close"></button></div>
+    <div class="panel-header"><div><span class="eyebrow" id="panel-eyebrow">MY LITTLE POND</span><h2 id="panel-title">锦鲤</h2></div><button class="icon-button close-panel" aria-label="关闭面板" data-icon="close"></button></div>
     <div id="panel-content"></div>
   </dialog>
 </body>

@@ -6,6 +6,9 @@ android/build/
 android/assets/
 native/windows/bin/
 native/windows/obj/
+# Local verification screenshots/logs (not part of release sources)
+docs/mockups/
+
 # Local tools and system files
 .claude/
 .wrangler/

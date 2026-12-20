@@ -169,6 +169,12 @@ final class PondWeb {
         @JavascriptInterface
         public boolean isWallpaperActive() { return isOurWallpaper(context); }
 
+        /** 1.3.3 轻触感：KEYBOARD_TAP 短震（API 3 起可用，框架常量兼容 minSdk 24），performHapticFeedback 跟随系统触感开关；不做强震动、不连续调用。 */
+        @JavascriptInterface
+        public void haptic() {
+            MAIN.post(() -> { if (owner != null) owner.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); });
+        }
+
         /** 1.3.1 第十一轮：锁屏当前是否也是本应用的动态壁纸（设置面板锁屏区块状态行用）。 */
         @JavascriptInterface
         public boolean isLockWallpaperActive() { return isOurLockWallpaper(context); }

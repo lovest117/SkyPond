@@ -29,6 +29,17 @@ if (process.argv[2] === 'check') {
   const manifestVersion = (manifest.match(/<assemblyIdentity version="([^"]+)"/) || [])[1];
   expect('app.manifest assemblyIdentity', manifestVersion, version.windows.manifestVersion);
 
+  // 缓存令牌：index.html 所有静态资源 ?v= 必须存在、唯一，并与 sw.js 的 V 一致（避免发版后旧缓存混用）。
+  const html = await read('index.html');
+  const tokens = [...html.matchAll(/\?v=([0-9]+)/g)].map(m => m[1]);
+  const sw = await read('sw.js');
+  const swV = (sw.match(/const V = '([^']+)'/) || [])[1];
+  if (!tokens.length) failures.push('index.html: 未找到静态资源缓存令牌 ?v=');
+  const unique = [...new Set(tokens)];
+  if (unique.length > 1) failures.push(`index.html: 缓存令牌不统一：${unique.join(', ')}`);
+  if (!swV) failures.push('sw.js: 未找到 const V');
+  if (unique.length === 1 && swV) expect('index.html ?v 与 sw.js V', unique[0], swV);
+
   if (failures.length) {
     console.error('✗ 版本号不一致，以 version.json 为准：');
     for (const f of failures) console.error('  · ' + f);

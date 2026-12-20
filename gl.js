@@ -23,7 +23,11 @@ void main(){
   vec4 s = texture(uState, vUv);
   for (int i = 0; i < 24; i++) {
     if (i >= uCount) break;
-    vec4 d = uDrops[i]; float r = length((vUv - d.xy) * vec2(uAspect, 1.)) / d.z;
+    vec4 d = uDrops[i]; vec2 q = (vUv - d.xy) * vec2(uAspect, 1.);
+    // 1.3.8 观感：俯视水面涟漪按透视压成椭圆（越靠上越扁），并随触点 x 轻微转向，避免屏幕正圆。
+    q.y /= mix(.62, .78, clamp(1. - d.y, 0., 1.));
+    float th = (d.x - .5) * .16; float cc = cos(th), ss = sin(th); q = mat2(cc, ss, -ss, cc) * q;
+    float r = length(q) / d.z;
     if (r < 1.) s.r += (.5 + .5 * cos(r * 3.14159265)) * d.w;
   }
   o = s;
@@ -759,7 +763,10 @@ void main(){
           queue[l].length = 0;
         }
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-        for (const r of rings) { r.age += dt; const f = Math.max(0, 1 - r.age / r.max), rad = 4 + r.age * 60; ctx.strokeStyle = `rgba(244,250,228,${f * .5})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(r.x, r.y, rad, rad * .92, 0, 0, Math.PI * 2); ctx.stroke(); }
+        for (const r of rings) {
+          r.age += dt; const f = Math.max(0, 1 - r.age / r.max), rad = 4 + r.age * 60, squash = .62 + .16 * (1 - Math.max(0, Math.min(1, r.y / Math.max(1, state.h)))), th = (r.x / Math.max(1, state.w) - .5) * .16;
+          ctx.strokeStyle = `rgba(244,250,228,${f * .5})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(r.x, r.y, rad, rad * squash, th, 0, Math.PI * 2); ctx.stroke();
+        }
         for (let i = rings.length - 1; i >= 0; i--) if (rings[i].age > rings[i].max) rings.splice(i, 1);
       }
     };

@@ -298,9 +298,9 @@ namespace SkyPond
         private void BuildTray()
         {
             tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            tray.Text = "半亩方塘";
+            tray.Text = AppInfo.Title;
             var menu = new ContextMenuStrip();
-            menu.Items.Add(new ToolStripMenuItem("半亩方塘") { Enabled = false });
+            menu.Items.Add(new ToolStripMenuItem(AppInfo.Title) { Enabled = false });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("打开交互窗口", null, (s, e) => OpenWindow());
 

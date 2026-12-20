@@ -5,6 +5,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const ICONS={
   fish:'M3 12c4-7 11-8 16-3l3-4v14l-3-4C14 20 7 19 3 12Z M8 11h.01 M13 6l-2-3 M13 18l-2 3',
   feed:'M5 13c0 5 3 8 7 8s7-3 7-8H5Z M3 13h18 M9 3v2 M15 5v2 M12 8v1',
+  petal:'M12 3c3.6 3.2 4.8 8.2 0 15-4.8-6.8-3.6-11.8 0-15Z M12 18c0-3 0-5 0-8',
+  ripple:'M12 8.6a3.4 3.4 0 1 1 0 6.8a3.4 3.4 0 1 1 0-6.8 M12 3.8a8.2 8.2 0 1 1 0 16.4a8.2 8.2 0 1 1 0-16.4',
   trophy:'M8 3h8v7a4 4 0 0 1-8 0V3Z M8 5H4v3a4 4 0 0 0 4 4 M16 5h4v3a4 4 0 0 1-4 4 M12 14v6 M8 21h8',
   sun:'M12 3V1 M12 23v-2 M3 12H1 M23 12h-2 M4 4l2 2 M18 18l2 2 M4 20l2-2 M18 6l2-2 M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
   cloudy:'M7 18a5 5 0 1 1 1-10 6 6 0 0 1 11 3 3.5 3.5 0 0 1 0 7H7Z',
@@ -209,15 +211,32 @@ function loopSessionCapsuleFade(s){return s&&s.active&&s.phase==='capsule'?Objec
 function loopSessionSummon(s){return s&&s.active&&s.phase==='recording'?Object.assign({},s,{capsule:true}):s;}
 function loopSessionToggleClock(s){if(!s||!s.active)return s;const hide=!s.hideClock;return Object.assign({},s,{hideClock:hide,clockHidden:hide});}
 function loopSessionEnd(){return {active:false,phase:'idle',hideClock:false,clockHidden:false,capsule:false};}
-// ===== 互动方式（投喂 / 观鱼）+ 互动壁纸状态卡文案（1.3.1 第十轮，仅安卓使用；纯函数可单测）=====
-// 互动方式：「feed」投喂（默认）/「watch」观鱼。仅存进安卓存档的顶层 interact 字段，旧存档缺省或任何非法值一律 feed。
-const INTERACT_MODES=['feed','watch'];
-function normalizeInteract(v){return v==='watch'?'watch':'feed';}
-// 底栏「投喂」按钮的提示语：投喂/观鱼两态。
-function interactHintText(interact){return normalizeInteract(interact)==='watch'?'轻点水面，泛起一圈涟漪':'轻点水面，投下一点欢喜';}
-// 壁纸页点水动作：安卓 watch → 只惊不喂（watch）；否则鱼食未过密（≤160）→ 投喂（feed），过密 → 只起涟漪（ripple）。
-// 非安卓忽略 interact（Windows/网页的投喂按钮行为保持原样，不读这个新字段）。
-function pondTapAction(interact,foodCount,android){if(android&&normalizeInteract(interact)==='watch')return 'watch';return foodCount<=160?'feed':'ripple';}
+// ===== 互动方式（投喂 / 撩拨 / 落花 三态，仅安卓使用；纯函数可单测）=====
+// 互动方式：「feed」投喂（默认）/「disturb」撩拨 /「petal」落花。仅存进安卓存档顶层 interact；
+// 旧存档 'watch'（观鱼）迁移为撩拨；缺省或任何非法值一律回落 feed。
+const INTERACT_MODES=['feed','disturb','petal'];
+function normalizeInteract(v){return v==='disturb'||v==='petal'?v:(v==='watch'?'disturb':'feed');}
+// 三态单按钮循环顺序：投喂 → 撩拨 → 落花 → 投喂。
+function nextInteractMode(mode){const i=Math.max(0,INTERACT_MODES.indexOf(normalizeInteract(mode)));return INTERACT_MODES[(i+1)%INTERACT_MODES.length];}
+// 安卓三态视图：两字文案、线性图标、提示语、aria（与桌面技能文案同源但独立成表，不照搬桌面切换态）。
+function androidInteractView(mode){
+  const m=normalizeInteract(mode);
+  const table={
+    feed:{name:'投喂',iconId:'feed',desc:'点水面投下鱼食',hint:'轻点水面，投下一点欢喜',aria:'投喂，点击切换为撩拨'},
+    disturb:{name:'撩拨',iconId:'ripple',desc:'点水惊起鱼儿与生灵',hint:'轻点水面，惊起一池生灵',aria:'撩拨，点击切换为落花'},
+    petal:{name:'落花',iconId:'petal',desc:'点水落下一捧花瓣',hint:'轻点水面，落下一捧花瓣',aria:'落花，点击切换为投喂'}
+  };
+  return {mode:m,...table[m]};
+}
+// 底栏按钮提示语：按当前三态取提示。
+function interactHintText(interact){return androidInteractView(interact).hint;}
+// 壁纸页点水动作：安卓按当前三态分流（disturb 撩拨生态 / petal 原位落花 / feed 投喂，鱼食过密只起涟漪 ripple）；
+// 非安卓忽略 interact（Windows/网页投喂按钮行为保持原样，不读这个新字段）。
+function pondTapAction(interact,foodCount,android){if(!android)return foodCount<=160?'feed':'ripple';const m=normalizeInteract(interact);if(m==='disturb')return 'disturb';if(m==='petal')return 'petal';return foodCount<=160?'feed':'ripple';}
+// 诗词位置（仅 Windows/网页）：right / left / hidden，旧存档缺省或非法值一律 right（靠右）。
+function normalizeVersePos(v){return v==='left'||v==='hidden'?v:'right';}
+// 天象雨量/雪量滑杆显示规则（仅 Windows/网页）：仅雨显示雨量、仅雪显示雪量；Android 保持原样始终两行都显示。
+function weatherAmountRowsVisible(weather,android){if(android)return {rain:true,snow:true};return {rain:weather==='rain',snow:weather==='snow'};}
 // 设置面板「互动壁纸」卡的状态行文案：已启用动态壁纸 / 其他壁纸（未启用）。
 function wallpaperStatusText(active){return active?'桌面壁纸：半亩方塘（动态）':'桌面壁纸：其他壁纸（当前未启用互动壁纸）';}
 // 主按钮文案：已启用 → 关闭互动壁纸（去系统壁纸页）；未启用 → 设为互动壁纸（锁屏连带待恢复时仍显示「恢复桌面动态壁纸」）。
@@ -233,6 +252,36 @@ function wallpaperCloseNoteText(lockLive){return lockLive?'关闭将打开系统
 function effectiveQualityOf(night,nightEco,quality){return night&&nightEco!==false?'eco':(quality==='eco'?'eco':'high');}
 // 入夜（day→night）自动把 nightEco 置 true；天亮不动（回到白天用 settings.quality）；其余保持当前覆盖状态。
 function nextNightEco(prevNight,nextNight,prevEco){return nextNight&&!prevNight?true:prevEco!==false;}
+// 1.3.4 桌面声音入口：总音量零值恢复、音源关→开保留、旧存档 off 迁移与行显隐纯函数（仅 Windows/网页使用，安卓原逻辑不变）。
+function restoreMasterVolume(volume,lastVolume){const v=Number(volume);if(Number.isFinite(v)&&v>0)return Math.min(1,v);const l=Number(lastVolume);return Number.isFinite(l)&&l>0?Math.min(1,l):.7;}
+function restoreSoundSource(current,last,fallback){const ok=x=>typeof x==='string'&&x!==''&&x!=='off';if(ok(current))return current;return ok(last)?last:fallback;}
+function readAudioPrefs(src,dst,musicSources,focusSources){
+  const m=musicSources||[],f=focusSources||[];
+  if(m.includes(src.music)){dst.music=src.music;dst.musicLast=src.music;}
+  else if(src.music==='off'){dst.music='off';if(m.includes(src.musicLast))dst.musicLast=src.musicLast;}
+  else if(m.includes(src.musicLast))dst.musicLast=src.musicLast;
+  if(f.includes(src.noiseType)){dst.noiseType=src.noiseType;dst.noiseLast=src.noiseType;}
+  else if(src.noiseType==='off'){dst.noiseType='off';if(f.includes(src.noiseLast))dst.noiseLast=src.noiseLast;}
+  else if(f.includes(src.noiseLast))dst.noiseLast=src.noiseLast;
+  const lv=Number(src.lastVolume);
+  const curVol=Number.isFinite(Number(src.volume))?Number(src.volume):Number(dst.volume);
+  if(Number.isFinite(lv)&&lv>0)dst.lastVolume=Math.min(1,lv);
+  else if(Number.isFinite(curVol)&&curVol>0)dst.lastVolume=Math.min(1,curVol);
+  return dst;
+}
+function soundUiState(s){
+  const musicOn=s.music!=='off',noiseOn=s.noiseType!=='off',master=Number(s.volume);
+  return {
+    master:Number.isFinite(master)?Math.max(0,Math.min(1,master)):.7,
+    lastVolume:Number.isFinite(Number(s.lastVolume))&&Number(s.lastVolume)>0?Number(s.lastVolume):.7,
+    water:{on:!!s.water,extra:!!s.water,source:s.waterType,vol:s.waterVol},
+    weatherSound:{on:!!s.weatherSound,extra:!!s.weatherSound,vol:s.weatherVol},
+    music:{on:musicOn,extra:musicOn,source:musicOn?s.music:(s.musicLast||'guqin'),vol:s.musicVol},
+    noise:{on:noiseOn,extra:noiseOn,source:noiseOn?s.noiseType:(s.noiseLast||'white'),vol:s.noiseVol},
+    sfx:{on:!!s.sfx,extra:false}
+  };
+}
+function soundMiniShouldShow(hover,focus,panelOpen){return !panelOpen&&!!(hover||focus);}
 // ===== 纯函数区结束 =====
 const STORAGE_KEYS=['skypond-v1','bichi-pond-v1','xitan-pond-v1','bitan-pond-v1'];
 let saved=null;try{saved=sanitizeSave(JSON.parse(STORAGE_KEYS.map(k=>localStorage.getItem(k)).find(v=>v)));}catch{}
@@ -275,15 +324,18 @@ const VERSES=[
 let verseIndex=-1;
 // 每日寄语：日期 seed 固定，点一下只换当天这一句；跨天自动回到新日期的原句。
 let dailyQuoteDay='',dailyQuoteOffset=0;
-const defaults={background:'spring',weather:'sunny',speed:1,turtles:true,crabs:true,silverCarp:true,butterflies:true,names:false,weatherFloat:true,quality:'high',autoWeather:false,location:null,followNow:false,nowOffset:null,nowAt:'',nowSun:null,night:false,nightEco:true,moonPhase:'full',dayPhase:'noon',water:true,waterType:'stream',waterVol:.6,weatherSound:true,weatherVol:.6,music:'guqin',musicVol:.5,noiseType:'off',noiseVol:.5,sfx:true,volume:.7,rainAmount:.5,snowAmount:.5,soundOn:false,clockLayout:defaultClockLayout(),loopHideClock:true};
+const defaults={background:'spring',weather:'sunny',speed:1,versePos:'right',turtles:true,crabs:true,silverCarp:true,butterflies:true,names:false,weatherFloat:true,quality:'high',autoWeather:false,location:null,followNow:false,nowOffset:null,nowAt:'',nowSun:null,night:false,nightEco:true,moonPhase:'full',dayPhase:'noon',water:true,waterType:'stream',waterVol:.6,weatherSound:true,weatherVol:.6,music:'guqin',musicLast:'guqin',musicVol:.5,noiseType:'off',noiseLast:'white',noiseVol:.5,sfx:true,volume:.7,lastVolume:.7,rainAmount:.5,snowAmount:.5,soundOn:false,clockLayout:defaultClockLayout(),loopHideClock:true};
 const settings={...defaults};
 // Copy valid values from a stored settings object (this page's save, or one written by another window).
 function readSettings(src){const hadFollow=typeof src.followNow==='boolean';for(const key of ['turtles','crabs','silverCarp','butterflies','names','weatherFloat','autoWeather','followNow','night','nightEco','sfx','water','weatherSound','soundOn','loopHideClock'])if(typeof src[key]==='boolean')settings[key]=src[key];
-  if(PondAudio.MUSIC.includes(src.music))settings.music=src.music;if(PondAudio.WATERS.includes(src.waterType))settings.waterType=src.waterType;if(PondAudio.NOISE_TYPES.includes(src.noiseType)||PondAudio.CUSTOM_SOUNDS.some(s=>s.id===src.noiseType))settings.noiseType=src.noiseType;for(const key of ['volume','waterVol','weatherVol','musicVol','noiseVol','rainAmount','snowAmount'])if(Number.isFinite(src[key]))settings[key]=clamp(src[key],0,1);
+  if(PondAudio.WATERS.includes(src.waterType))settings.waterType=src.waterType;
+  for(const key of ['volume','waterVol','weatherVol','musicVol','noiseVol','rainAmount','snowAmount'])if(Number.isFinite(src[key]))settings[key]=clamp(src[key],0,1);
+  readAudioPrefs(src,settings,PondAudio.MUSIC.filter(x=>x!=='off'),[...PondAudio.NOISE_TYPES.filter(x=>x!=='off'),...PondAudio.CUSTOM_SOUNDS.map(s=>s.id)]);
   if(['sunny','cloudy','rain','snow'].includes(src.weather))settings.weather=src.weather;
   if(SEASONS.some(([id])=>id===src.background))settings.background=src.background;else if(src.background==='default')settings.background='spring';
   settings.speed=clamp(Number(src.speed)||1,.3,2);
   if(['high','eco'].includes(src.quality))settings.quality=src.quality;
+  settings.versePos=normalizeVersePos(src.versePos);
   // 1.3.1：只认新结构 {position,defaultPos}；旧五档字符串/非法值静默退化为内置默认（不迁移、不报错）。
   settings.clockLayout=normalizeClockLayout(src.clockLayout);
   if(['new','quarter','full','none'].includes(src.moonPhase))settings.moonPhase=src.moonPhase;
@@ -305,7 +357,7 @@ let queue=Array.isArray(saved?.queue)?saved.queue.slice(0,QUEUE_CAP):[];
 const sound=new PondAudio.PondAudio();sound.configure(settings);
 let canvas=$('#world');const labels=$('#labels'),labelCtx=labels.getContext('2d');
 const simulation=new PondSimulation(fish,innerWidth,innerHeight,Math.random,createSilverCarpShoal(),settings.silverCarp);
-let width=innerWidth,height=innerHeight,dpr=1,feedMode=true,zen=false,paused=false,activePanel='',last=0,time=0,lastFrame=0,hostFps=60;
+let width=innerWidth,height=innerHeight,dpr=1,feedMode=true,desktopSkill=saved?.desktopSkill||'feed',toggleSkill=saved?.toggleSkill||'feed',zen=false,paused=false,activePanel='',last=0,time=0,lastFrame=0,hostFps=60;
 let previewFish=null,previewCanvas=null,previewSprite=null,previewKey='',weatherData=null,toastTimer=0,persistTimer=0,weatherRequest=0,citySearchController=null;
 let renderer=null,scene=null,bedImage=null;const sprites=PondArt.miscSprites(),spriteCache=new Map(),PREVIEW_K=4.6;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -317,6 +369,9 @@ if(wallpaperMode)document.body.classList.add('wallpaper');
 // 不得只靠 UA 猜测；Windows WebView2 / 普通浏览器 / PWA 两者都没有，保持 1.3.0 原样。
 const androidHost=new URLSearchParams(location.search).get('android')==='1'||!!window.PondHost;
 if(androidHost)document.body.classList.add('android');
+// 1.3.3 安卓命名统一：底栏与面板两字「锦鲤」（旧四字旧称不再保留）。
+function applyVersePos(){if(androidHost)return;const pos=normalizeVersePos(settings.versePos);document.body.dataset.versePos=pos;const sel=$('#verse-pos');if(sel&&sel.value!==pos)sel.value=pos;}
+applyVersePos();
 // 编辑器状态必须在下方挂载块首次调用 applyClockLayout() 之前初始化：applyClockLayout→updateClockEditorState
 // 会读 clockEditor；若用 let 声明在文件后部，顶层首次执行时会撞 TDZ（Cannot access before initialization），
 // 导致整个 app.js 顶层中断（时钟不跳、设置按钮无响应）。
@@ -347,23 +402,27 @@ if(prefersReduced&&!saved){settings.speed=.4;settings.quality='eco';document.bod
 // Several pages can share one pond (the desktop wallpaper on each screen plus its interactive window, the Android
 // wallpaper and its app, or browser tabs); each host passes a page's saves to the others (see __pondSync).
 // rev stamps the last change a person made (settings, names, fish added or let go); eating only bumps counts, which merge.
-const editSignature=()=>JSON.stringify([settings,androidHost?interact:null,simulation.fish.map(f=>[f.id,f.name,f.palette,f.size,f.seed,marksHash(f.marks)]),queue.map(q=>[q.name,q.palette,q.adultSize])]);
+const editSignature=()=>JSON.stringify([settings,androidHost?interact:[desktopSkill,toggleSkill],simulation.fish.map(f=>[f.id,f.name,f.palette,f.size,f.seed,marksHash(f.marks)]),queue.map(q=>[q.name,q.palette,q.adultSize])]);
 let rev=Number(saved?.rev)||0,editSig=editSignature();
-function persist(){const sig=editSignature();if(sig!==editSig)rev=Date.now();editSig=sig;const data=JSON.stringify({rev,fish:simulation.fish.map(({id,name,palette,size,seed,eaten,marks,adultSize,fry,fedDates})=>({id,name,palette,size,seed,eaten,marks,adultSize,fry,fedDates})),queue,settings,daily,...(androidHost?{interact}:{})});
+function persist(){const sig=editSignature();if(sig!==editSig)rev=Math.max(Date.now(),rev+1);editSig=sig;const data=JSON.stringify({rev,fish:simulation.fish.map(({id,name,palette,size,seed,eaten,marks,adultSize,fry,fedDates})=>({id,name,palette,size,seed,eaten,marks,adultSize,fry,fedDates})),queue,settings,daily,...(androidHost?{interact}:{desktopSkill,toggleSkill})});
   try{localStorage.setItem('skypond-v1',data);}catch{toast('浏览器暂时无法保存，下次打开可能无法恢复记录');}
   try{window.webkit?.messageHandlers?.pond?.postMessage(data);}catch{}try{window.PondHost?.postMessage(data);}catch{}try{window.chrome?.webview?.postMessage(data);}catch{}}
 // Take in a save written by another page: its settings and collection if its edit is newer, and the larger meal counts either way.
 function applyExternalSave(raw){let data;try{data=JSON.parse(raw);}catch{return;}const s=sanitizeSave(data);if(!s)return;
   const newer=(Number(data.rev)||0)>rev,byId=new Map(simulation.fish.map(f=>[f.id,f]));
   if(s.daily?.date===daily.date)daily.count=Math.max(daily.count,clamp(Number(s.daily.count)||0,0,999999));
-  if(newer){rev=Number(data.rev);if(androidHost){interact=normalizeInteract(s.interact);feedMode=interact!=='watch';syncInteractUI();}const quality=effectiveQuality(),auto=settings.autoWeather,night=settings.night,nightEco=settings.nightEco;readSettings(s.settings);applyClockLayout();const qel=$('#quality');if(qel)qel.value=effectiveQuality();
+  if(newer){rev=Number(data.rev);if(androidHost){interact=normalizeInteract(s.interact);feedMode=interact==='feed';syncInteractUI();}else{const nextSkill=s.desktopSkill||'feed',nextToggle=s.toggleSkill||'feed';if(nextSkill!==desktopSkill||nextToggle!==toggleSkill){desktopSkill=nextSkill;toggleSkill=nextToggle;syncInteractUI();}}const quality=effectiveQuality(),auto=settings.autoWeather,night=settings.night,nightEco=settings.nightEco;const background=settings.background,backgroundWeather=settings.weather;readSettings(s.settings);applyClockLayout();applyVersePos();
+    // 跨窗口同步四季底图（仅 Windows/网页）：壁纸页无延迟直切换（后台定时器可能受限），普通窗口保留淡入；诗句随季节/天象刷新，不写回存档，避免互相覆盖。
+    if(!androidHost&&settings.background!==background){console.info(`[pond] 跨窗口切换季节底图：${background} → ${settings.background}${wallpaperMode?'（壁纸页直切）':''}`);applyBackground(!wallpaperMode);}
+    if(!androidHost&&(settings.background!==background||settings.weather!==backgroundWeather))pickVerse(false);
+    const qel=$('#quality');if(qel)qel.value=effectiveQuality();
     const next=s.fish.map(src=>{const f=byId.get(src.id);if(!f)return src;const look=f.palette!==src.palette||f.seed!==src.seed||f.size!==src.size||marksHash(f.marks)!==marksHash(src.marks);
       Object.assign(f,{name:src.name,palette:src.palette,size:src.size,seed:src.seed,marks:src.marks,eaten:Math.max(f.eaten,src.eaten),adultSize:src.adultSize,fry:src.fry,fedDates:src.fedDates});if(look)f.spriteReady=false;return f;});
     for(const f of simulation.fish)if(!next.includes(f)&&scene){scene.drop(f.x*width,f.y*height,12*scene.scale,.8);scene.wakes.delete(f);}
     simulation.fish.splice(0,simulation.fish.length,...next);queue=Array.isArray(s.queue)?s.queue.slice(0,QUEUE_CAP):[];drainQueue();simulation.residentsOn=settings.silverCarp;simulation.allFish.forEach((f,i)=>{if(f.spriteCell!==i)f.spriteReady=false;});uploadSprites();
     if(effectiveQuality()!==quality||settings.night!==night||settings.nightEco!==nightEco)resize();applyWeather();if(settings.autoWeather&&!auto)fetchWeather();syncSound();
   }else for(const src of s.fish){const f=byId.get(src.id);if(f)f.eaten=Math.max(f.eaten,src.eaten);}
-  editSig=editSignature();updateMeta();if(activePanel==='fish')renderCollection();}
+  editSig=editSignature();updateMeta();if(activePanel==='fish')renderCollection();syncSoundUi();}
 window.__pondSync=applyExternalSave;
 addEventListener('storage',e=>{if(STORAGE_KEYS.includes(e.key)&&e.newValue)applyExternalSave(e.newValue);});
 function scheduleSave(){clearTimeout(persistTimer);persistTimer=setTimeout(persist,500);}
@@ -394,7 +453,30 @@ function marksHash(marks){let h=marks?marks.length:0;if(marks)for(const m of mar
 const spriteKey=f=>`${f.species||'koi'}:${f.palette}:${f.seed}:${marksHash(f.marks)}`;
 function fishCanvas(f){const key=spriteKey(f);let c=spriteCache.get(key);if(!c){c=PondArt.fishSprite(f,PondGL.FISH_PPU);spriteCache.set(key,c);if(spriteCache.size>120)spriteCache.delete(spriteCache.keys().next().value);}return c;}
 function uploadSprites(){if(!renderer)return;simulation.allFish.forEach((f,i)=>{if(!f.spriteReady||f.spriteCell!==i){renderer.setFish(i,fishCanvas(f));f.spriteReady=true;f.spriteCell=i;}});}
-function bindCanvas(){canvas.addEventListener('pointerdown',e=>feedAt(e.clientX,e.clientY));canvas.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();feedAt(width*.5,height*.5);}});}
+// 1.3.8 观感：互动窗口池塘光标随技能切换为克制线性小光标（与按钮图标笔触一致，昼夜均有浅色描边）；
+// 壁纸宿主/安卓/禅意/指针离开池塘时恢复系统默认，避免干扰桌面使用。底部提示条保持原展示方式不变。
+const POND_CURSOR_SHAPES={
+  feed:'<circle cx="12" cy="12" r="2.2"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/>',
+  disturb:'<circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="8"/>',
+  petal:'<path d="M12 3c3.6 3.2 4.8 8.2 0 15-4.8-6.8-3.6-11.8 0-15Z M12 18v-6"/>'
+};
+function pondCursorFor(skill){
+  const shape=POND_CURSOR_SHAPES[skill]||POND_CURSOR_SHAPES.feed;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#f8f6e8" stroke-width="3.6" opacity=".92">${shape}</g><g stroke="#24463a" stroke-width="1.5">${shape}</g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, crosshair`;
+}
+function syncPondCursor(){
+  const off=androidHost||wallpaperMode||document.body.classList.contains('zen');
+  document.body.dataset.pondSkill=off?'':desktopSkill;
+  if(canvas)canvas.style.cursor=off?'default':pondCursorFor(desktopSkill);
+}
+function bindCanvas(){
+  canvas.addEventListener('pointerdown',e=>feedAt(e.clientX,e.clientY));
+  canvas.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();feedAt(width*.5,height*.5);}});
+  canvas.addEventListener('pointerenter',syncPondCursor);
+  canvas.addEventListener('pointerleave',()=>{if(canvas)canvas.style.cursor='default';});
+  syncPondCursor();
+}
 bindCanvas();
 function createPond(){
   renderer=PondGL.createRenderer(canvas,bedImage,sprites,()=>{renderer=null;createPond();},PondScene.floatMask(bedImage.naturalWidth,bedImage.naturalHeight));
@@ -402,9 +484,11 @@ function createPond(){
   if(renderer.canvas!==canvas){canvas=renderer.canvas;bindCanvas();}
   document.body.classList.toggle('gl',renderer.kind==='webgl2');
   if(scene)scene.R=renderer;else scene=new PondScene.PondScene(renderer,simulation);
+  scene.androidBudget=androidHost; // 安卓降载预算：落花片数/总数/水纹上限/生命周期低于桌面（桌面默认值不变）
   resize();scene.update(0,settings);scene.setLook(settings.weather,settings.night,undefined,settings);
   simulation.allFish.forEach(f=>f.spriteReady=false);uploadSprites();
 }
+let labelTick=0;
 function drawLabels(){
   if(!settings.names){if(labels.dataset.on){labelCtx.clearRect(0,0,labels.width,labels.height);labels.dataset.on='';}return;}
   labels.dataset.on='1';labelCtx.setTransform(dpr,0,0,dpr,0,0);labelCtx.clearRect(0,0,width,height);
@@ -418,7 +502,7 @@ function drawPreview(dt){
   if(!previewFish.painting)previewFish.phase+=dt*4.2;
   PondScene.drawKoi2D(c,previewFish,previewSprite,sprites,previewCanvas.width*.53,previewCanvas.height*.5,0,previewFish.size*PREVIEW_K,previewFish.painting?0:.5);
 }
-function frame(now){requestAnimationFrame(frame);const frameInterval=1000/Math.min(hostFps,effectiveQuality()==='eco'?30:60);if(now-lastFrame<frameInterval*.8)return;lastFrame=now;const dt=last?Math.min((now-last)/1000,.05):.016;last=now;if(paused||document.hidden||!renderer)return;time+=dt;
+function frame(now){requestAnimationFrame(frame);const frameInterval=1000/Math.min(hostFps,effectiveQuality()==='eco'?30:60);if(now-lastFrame<frameInterval*.8)return;lastFrame=now;const dt=last?Math.min((now-last)/1000,.05):.016;last=now;if(paused||document.hidden||!renderer)return;if(activePanel||desktopSoundPanelOpen()){drawPreview(dt);return;}time+=dt;
   // Judge smoothness against the frame rate this pond aims for, not a fixed number (a 30 fps host is not "slow").
   if(time>4&&perf.level<2&&dpr>1){perf.t+=dt;perf.n++;if(perf.t>5){const fps=perf.n/perf.t;if(fps<targetFps()*.75){perf.level++;resize();if(!wallpaperMode)toast('已自动调低画面精度，让池塘保持流畅');}perf.log=fps;perf.t=perf.n=0;}}
   // A status line in the host's log now and then (Android logcat, WebView2 dev tools) for checking a device.
@@ -428,7 +512,8 @@ function frame(now){requestAnimationFrame(frame);const frameInterval=1000/Math.m
   scene.setLook(settings.weather,settings.night,dt,settings);scene.update(dt,settings);
   for(const e of scene.events.splice(0))if(e.type==='thunder')sound.thunderAfter(e.delay,e.strength);
   scene.draw(settings);renderer.render(time,dt,scene.look);
-  drawLabels();drawPreview(dt);
+  if(effectiveQuality()!=='eco'||(labelTick++%3)===0)drawLabels();
+  drawPreview(dt);
 }
 async function start(){
   bedImage=new Image();bedImage.src=window.POND_IMAGE||'assets/pond.webp';
@@ -438,12 +523,83 @@ async function start(){
 }
 start();
 function updateMeta(){if(daily.date!==dayKey())daily={date:dayKey(),count:0};const fryCount=simulation.fish.filter(f=>f.fry).length;$('#fish-count').textContent=`${simulation.fish.length} 尾锦鲤${fryCount?` · ${fryCount} 尾苗期`:''}${queue.length?` · ${queue.length} 尾待入池`:''}${settings.silverCarp?` · ${simulation.residents.length} 尾青鲢`:''}`;$('#fed-count').textContent=`今日投喂 ${daily.count} 次`;}
-function feedAt(x,y){if(clockAdjusting)return;if(!scene)return;scene.startle(x,y);if(!feedMode){scene.drop(x,y,9*scene.scale,.9);simulation.scare(x,y,170*scene.scale);sound.tap();return;}scene.drop(x,y,7*scene.scale,.5);const before=simulation.food.length;if(simulation.feed(x,y)){for(const p of simulation.food.slice(before))scene.drop(p.x,p.y,3*scene.scale,.22);if(daily.date!==dayKey())daily={date:dayKey(),count:0};daily.count++;updateMeta();scheduleSave();if(sound.active)sound.plop();}else toast('鱼食还没吃完，让小鱼慢慢享用吧');}
-// 互动方式的 UI 同步（底栏投喂按钮 + 提示语 + 设置面板的「互动方式」胶囊），两处永远一致。
-function syncInteractUI(){if(androidHost)feedMode=interact!=='watch';const btn=$('#feed-button');if(btn){btn.classList.toggle('active',feedMode);btn.setAttribute('aria-pressed',String(feedMode));}const hint=$('#pond-hint');if(hint)hint.textContent=interactHintText(androidHost?interact:(feedMode?'feed':'watch'));document.querySelectorAll('[data-interact]').forEach(b=>{const on=androidHost&&b.dataset.interact===interact;b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));b.setAttribute('aria-pressed',String(on));});}
+// 桌面端技能切换纯函数：skill 为当前技能（feed/disturb/petal），toggle 为切换按钮记录的投喂↔撩拨状态。
+// action='toggle'：点切换按钮（若在落花则恢复到 toggle 记录的模式，否则在投喂↔撩拨间翻转）；
+// action='petal'：点落花按钮（选中/再点切回 record 的投喂或撩拨模式）。高亮只标当前技能。
+function nextDesktopSkill(skill,toggle,action){
+  if(action==='petal')return {skill:skill==='petal'?toggle:'petal',toggle};
+  if(skill==='petal')return {skill:toggle,toggle};
+  const next=toggle==='feed'?'disturb':'feed';
+  return {skill:next,toggle:next};
+}
+// 桌面端技能 UI 视图：按钮文字/图标/aria、当前是否高亮、Dock 上方提示语与落花按钮态。
+function desktopSkillView(skill,toggle){
+  const name=toggle==='disturb'?'撩拨':'投喂',other=toggle==='disturb'?'投喂':'撩拨';
+  const active=skill!=='petal'&&skill===toggle;
+  const iconId=toggle==='disturb'?'ripple':'feed';
+  const hint=skill==='petal'?'轻点水面，落下一捧花瓣':skill==='disturb'?'轻点水面，惊起一池生灵':'轻点水面，投下一点欢喜';
+  const aria=active?`当前技能：${name}，点击切换为${other}`:`当前技能：落花，点击切回${name}`;
+  const petal=skill==='petal';
+  const petalAria=petal?'落花，已选中，点击切回':'落花，点选后在池塘点击位置落花';
+  return {name,other,active,iconId,hint,aria,petal,petalAria};
+}
+function petalAt(x,y){if(!scene)return null;const r=scene.sprinklePetals(x,y);sound.tap();return r;}
+function feedAt(x,y){if(clockAdjusting)return null;if(!scene)return null;
+  if(!androidHost){
+    // Windows/网页：当前选中的技能生效（投喂 / 撩拨 / 落花），桌面壁纸点击与交互窗口点击走同一入口。
+    if(desktopSkill==='petal')return petalAt(x,y);
+    if(desktopSkill==='disturb')return disturbAt(x,y);
+  } else {
+    // 安卓三态：撩拨 → 生态反应；落花 → 原位花瓣；投喂 → 落食（鱼食过密由调用方兜底涟漪）。
+    const am=normalizeInteract(interact);
+    if(am==='disturb')return disturbAt(x,y);
+    if(am==='petal')return petalAt(x,y);
+  }
+  scene.startle(x,y);scene.drop(x,y,7*scene.scale,.5);const before=simulation.food.length;if(simulation.feed(x,y)){for(const p of simulation.food.slice(before))scene.drop(p.x,p.y,3*scene.scale,.22);if(daily.date!==dayKey())daily={date:dayKey(),count:0};daily.count++;updateMeta();scheduleSave();if(sound.active)sound.plop();}else toast('鱼食还没吃完，让小鱼慢慢享用吧');}
+// 1.3.6 位置感应撩拨（桌面/网页；1.3.7 更名为「撩拨」并并入夜间有月时点月捞月）：scene.disturbAt 按触点命中、半径衰减；不弹提示、不加计数。
+function disturbAt(x,y){if(!scene)return null;const r=scene.disturbAt(x,y);sound.tap();return r;}
+// 互动方式的 UI 同步：桌面端为「投喂↔撩拨」单按钮切换 + 独立「落花」技能；安卓为三态单按钮循环（投喂/撩拨/落花）。
+function syncInteractUI(){
+  if(androidHost)feedMode=interact==='feed';else feedMode=desktopSkill==='feed';
+  const v=desktopSkillView(desktopSkill,toggleSkill);
+  const btn=$('#feed-button');
+  if(btn){
+    if(androidHost){
+      const av=androidInteractView(interact);
+      const label=$('#feed-label'),ic=$('#feed-icon');
+      if(label)label.textContent=av.name;
+      if(ic){ic.dataset.icon=av.iconId;ic.innerHTML=icon(av.iconId);}
+      btn.classList.add('active');btn.setAttribute('aria-pressed','true');
+      btn.setAttribute('aria-label',av.aria);btn.title=av.aria;
+      btn.querySelectorAll('.interact-dots i').forEach((d,i)=>d.classList.toggle('on',INTERACT_MODES[i]===av.mode));
+    }
+    else{
+      const label=$('#feed-label'),ic=$('#feed-icon');
+      if(label)label.textContent=v.name;
+      if(ic&&ic.dataset.icon!==v.iconId){ic.dataset.icon=v.iconId;ic.innerHTML=icon(v.iconId);}
+      btn.classList.toggle('active',v.active);btn.setAttribute('aria-pressed',String(v.active));
+      btn.setAttribute('aria-label',v.aria);btn.title=v.aria;
+    }
+  }
+  const hint=$('#pond-hint');
+  if(hint)hint.textContent=androidHost?interactHintText(interact):v.hint;
+  const pb=$('#petal-button');
+  if(pb&&!androidHost){pb.classList.toggle('active',v.petal);pb.setAttribute('aria-pressed',String(v.petal));pb.setAttribute('aria-label',v.petalAria);pb.title=v.petalAria;}
+  document.querySelectorAll('[data-interact]').forEach(b=>{const on=androidHost&&b.dataset.interact===interact;b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));b.setAttribute('aria-pressed',String(on));});
+  syncPondCursor();
+}
 // 设置互动方式（仅安卓）：写存档顶层 interact，persist 后经 localStorage/__pondSync 同步到桌面壁纸页（rev 随 editSignature 变化而更新）。
 function setInteract(mode){if(!androidHost)return;const next=normalizeInteract(mode);const changed=interact!==next;interact=next;syncInteractUI();if(changed)persist();}
-$('#feed-button').addEventListener('click',()=>{if(androidHost){setInteract(feedMode?'watch':'feed');toast(feedMode?'投喂已开启，轻点水面试试':'观鱼模式 · 轻点水面，鱼儿会受惊游开');}else{feedMode=!feedMode;syncInteractUI();toast(feedMode?'投喂已开启，轻点水面试试':'观鱼模式 · 轻点水面，鱼儿会受惊游开');}});
+// 轻触感反馈：Web 侧 navigator.vibrate 兜底；原生层经 PondHost.haptic 走系统触感（尊重系统触感开关，KEY_TAP 轻震，不滥用）。
+function androidHaptic(){if(!androidHost)return;try{if(navigator.vibrate)navigator.vibrate(8);}catch{}try{if(window.PondHost&&PondHost.haptic)PondHost.haptic();}catch{}}
+// 底栏按钮：安卓单按钮三态循环（投喂→撩拨→落花→投喂）并轻触感；桌面/网页单按钮切换投喂↔撩拨并同步文字/图标/提示。
+$('#feed-button').addEventListener('click',()=>{
+  if(androidHost){setInteract(nextInteractMode(interact));androidHaptic();const av=androidInteractView(interact);toast(`互动方式：${av.name} · ${av.desc}`);}
+  else{const next=nextDesktopSkill(desktopSkill,toggleSkill,'toggle');desktopSkill=next.skill;toggleSkill=next.toggle;syncInteractUI();persist();}
+});
+// 1.3.8 落花：独立技能；选中后在池塘任意位置点击，在点击点周围俯视原位呈现 3–6 片花瓣并贴水面轻漂（再点按钮切回投喂/撩拨）。
+// 与壁纸宿主窗口共享同一份存档/__pondSync 广播：互动窗口切换后壁纸页立即同步当前技能并在壁纸自己的画布上落花。
+$('#petal-button')?.addEventListener('click',()=>{if(androidHost||clockAdjusting||!scene)return;const next=nextDesktopSkill(desktopSkill,toggleSkill,'petal');desktopSkill=next.skill;toggleSkill=next.toggle;syncInteractUI();persist();});
 syncInteractUI();
 // 应用手动选择的池塘底图：更新 CSS 背景（2D 降级路径）并在 WebGL 路径重新上传纹理。
 function applyBackground(animate){
@@ -513,7 +669,7 @@ function nextDailyQuote(){
 }
 $('#daily-quote')?.addEventListener('click',nextDailyQuote);
 $('#daily-quote')?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextDailyQuote();}});
-function applyWeather(){document.body.classList.remove('sunny','cloudy','rain','snow','night');document.body.classList.add(settings.weather);document.body.classList.toggle('night',settings.night);$('#weather-symbol').innerHTML=icon(settings.night?'moon':'sun');$('#temperature').textContent=settings.autoWeather&&weatherData?`${Math.round(weatherData.temperature_2m)}°C`:'';$('#weather-location').textContent=settings.autoWeather&&settings.location?settings.location.name:'池畔时光';renderSolarTerm();$('#weather-note').textContent=moodLine();sound.configure(settings);renderWeatherFloat();}
+function applyWeather(){document.body.classList.remove('sunny','cloudy','rain','snow','night');document.body.classList.add(settings.weather);document.body.classList.toggle('night',settings.night);$('#weather-symbol').innerHTML=icon(settings.night?'moon':'sun');$('#temperature').textContent=settings.autoWeather&&weatherData?`${Math.round(weatherData.temperature_2m)}°C`:'';$('#weather-location').textContent=settings.autoWeather&&settings.location?settings.location.name:'池畔时光';renderSolarTerm();$('#weather-note').textContent=moodLine();sound.configure(settings);renderWeatherFloat();syncSoundUi();}
 // 右上角卡片：原顶部天气卡的全部信息都在此；显隐只由开关控制，天气数据由 applyWeather 填充、时钟由 clockTick 驱动。
 function renderWeatherFloat(){const el=$('#weather-float');if(!el)return;el.hidden=!settings.weatherFloat;}
 // 读取 --safe-* 刘海/手势条 inset（安卓 WebView 通常为 0，保留兼容注入）。
@@ -819,7 +975,9 @@ document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',
 $('.close-panel').addEventListener('click',()=>dialog.close());
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 dialog.addEventListener('close',()=>{activePanel='';previewCanvas=null;previewFish=null;citySearchController?.abort();});
-function openPanel(type){activePanel=type;previewCanvas=null;previewFish=null;const names={fish:['我的锦鲤','MEET YOUR LITTLE FRIENDS'],weather:['四时','FOUR SEASONS, ONE POND'],settings:['池塘设置','MAKE YOURSELF AT HOME']};$('#panel-title').textContent=names[type][0];$('#panel-eyebrow').textContent=names[type][1];({fish:renderFish,weather:renderWeather,settings:renderSettings})[type]();if(!dialog.open)dialog.showModal();}
+dialog.addEventListener('close',()=>{dialog.scrollTop=0;const c=$('#panel-content');if(c)c.scrollTop=0;});
+// 关闭后重开必须回到顶部：closed dialog 为 display:none，scrollTop 赋值会被丢弃，需在 showModal 之后的帧与短延时各兜底一次，避免 WebView 恢复上次滚动位置。
+function openPanel(type){activePanel=type;previewCanvas=null;previewFish=null;const names={fish:['锦鲤','MEET YOUR LITTLE FRIENDS'],weather:['四时','FOUR SEASONS, ONE POND'],settings:['池塘设置','MAKE YOURSELF AT HOME']};$('#panel-title').textContent=names[type][0];$('#panel-eyebrow').textContent=names[type][1];({fish:renderFish,weather:renderWeather,settings:renderSettings})[type]();dialog.scrollTop=0;if(!dialog.open)dialog.showModal();dialog.scrollTop=0;const pc=$('#panel-content');if(pc)pc.scrollTop=0;requestAnimationFrame(()=>{dialog.scrollTop=0;if(pc)pc.scrollTop=0;});setTimeout(()=>{dialog.scrollTop=0;if(pc)pc.scrollTop=0;},80);}
 function thumbnail(f,width=120,height=60){const c=document.createElement('canvas');c.width=width*2;c.height=height*2;c.style.width=`${width}px`;c.style.height=`${height}px`;const context=c.getContext('2d');context.scale(2,2);const s=Math.min(f.size*.95,width*.86/96);PondScene.drawKoi2D(context,{...f,phase:1},fishCanvas(f),sprites,width*.5+12*s,height*.5-1.4*s,-.12,s,.35);return c;}
 function renderFish(){const content=$('#panel-content');content.innerHTML=`<p class="description">为你的池塘添一尾锦鲤。新鱼以苗期入水，连着喂它 ${GROW_DAYS} 天就会长大；池塘满了会先在岸边排队。</p><div class="fish-preview"><canvas id="preview" width="880" height="290" aria-label="锦鲤外观预览"></canvas><span class="preview-label">一鱼一色 · 各有欢喜</span></div><div class="form-row"><label>锦鲤花色</label><div class="palette">${PALETTES.map((p,i)=>`<button type="button" class="swatch ${i===0?'selected':''}" style="background:${p.spot}" data-palette="${i}" aria-label="${p.name}" aria-pressed="${i===0}"></button>`).join('')}</div><span id="palette-name" class="small-note">红白</span></div><div class="form-row"><label for="fish-size">锦鲤大小</label><input id="fish-size" type="range" min="0.45" max="1.5" step="0.05" value="0.9"/><button id="new-pattern" class="edit-fish">换个花纹 ↻</button></div><div class="form-row paint-tools"><label>手绘花纹</label><span class="small-note">在鱼身上按住拖动就能画</span><span id="paint-count" class="small-note">0 笔</span><input id="paint-color" type="color" value="#bc5036" aria-label="画笔颜色"/><button id="clear-paint" type="button" class="edit-fish">清除</button></div><form id="add-fish-form"><div class="form-row"><label for="fish-name">给它起名</label><input id="fish-name" type="text" maxlength="12" placeholder="例如：小满、如意、听雨" autocomplete="off"/></div><div class="form-actions"><span class="small-note">画好、起名，一按就下水 · 苗期 ${GROW_DAYS} 天成年</span><button class="primary" type="submit">画好了，放入池塘 ＋</button></div></form><h3>我的小伙伴 <span id="collection-count" class="small-note"></span></h3><div class="fish-grid" id="fish-grid"></div><div id="fish-queue"></div><h3>食量榜 <span id="ranking-total" class="small-note"></span></h3><div class="ranking-list compact" id="ranking-list"></div>`;
   previewFish={...createFish(0),palette:0,angle:0,size:.9,marks:[],painting:true};previewCanvas=$('#preview');previewCanvas.style.cursor='crosshair';
@@ -847,7 +1005,10 @@ function renderWeather(){
   const weatherTabs=[['sunny','晴','sun'],['cloudy','云','cloudy'],['rain','雨','rain'],['snow','雪','snow']].map(([v,n,i])=>`<button class="weather-option ${settings.weather===v?'selected':''}" data-weather="${v}" aria-pressed="${settings.weather===v}">${icon(i)}<span>${n}</span></button>`).join('');
   const cityPlace=settings.location,cityName=cityPlace?cityLabel(cityPlace):'未选城市';
   const card=`<section class="now-card" id="now-card"><div class="now-head"><div class="now-title">此刻此地<span>HERE AND NOW</span></div><label class="now-switch"><input id="follow-now" type="checkbox" aria-label="跟随实时天气" ${settings.followNow?'checked':''}/><span>跟随实时天气</span></label></div><p class="now-line" id="now-line">${esc(nowSummary())}</p><p class="now-set" id="now-set">${settings.followNow?nowSettingText():'手动调节，四时随心'}</p>${settings.followNow?'<button id="take-over" class="secondary now-take" type="button">手动设定</button>':''}<div class="now-city"><div class="now-city-line"><span>城市</span><strong id="now-city-name">${esc(cityName)}</strong>${settings.location?'<button id="city-change" class="secondary now-city-btn" type="button">换城市</button>':''}</div><form id="city-form" class="form-row now-city-form" ${settings.location?'hidden':''}><input id="city-input" aria-label="城市名称" type="text" maxlength="80" placeholder="输入城市，如北京、杭州、Shanghai"/><button class="secondary" type="submit">查询</button></form><div id="city-results" class="city-results" aria-live="polite"></div><p class="small-note">${settings.location?'换个城市看别处的池塘；时间按那座城市的时区算。':'定位不可用时，直接填城市即可。'}</p></div></section>`;
-  const groups=`<div id="manual-groups" ${settings.followNow?'hidden':''}><h3>四季</h3><div class="tabs">${seasonTabs}</div><h3>昼夜</h3><div class="seg" role="group" aria-label="昼与夜"><button class="seg-btn ${settings.night?'':'selected'}" data-daynight="day" aria-pressed="${!settings.night}">昼 · 四时</button><button class="seg-btn ${settings.night?'selected':''}" data-daynight="night" aria-pressed="${settings.night}">夜 · 四相</button></div><div class="tabs" id="day-tabs" ${settings.night?'hidden':''}>${dayTabs}</div><div class="tabs" id="night-tabs" ${settings.night?'':'hidden'}>${moonTabs}</div><p class="small-note" style="margin:9px 0 0">选夜晚会自动放慢鱼、走节能画质。</p><h3>天象</h3><div class="weather-options">${weatherTabs}</div><div class="setting-row"><div>雨量<small id="rain-note">${rainLabel()} · 下雨时生效</small></div><input id="rain-amount" type="range" aria-label="雨量" min="0" max="1" step="0.05" value="${settings.rainAmount}"/></div><div class="setting-row"><div>雪量<small id="snow-note">${snowLabel()} · 落雪时生效，荷叶上会渐渐积雪</small></div><input id="snow-amount" type="range" aria-label="雪量" min="0" max="1" step="0.05" value="${settings.snowAmount}"/></div></div>`;
+  const amountRows=weatherAmountRowsVisible(settings.weather,androidHost);
+  const rainRow=amountRows.rain?`<div class="setting-row"><div>雨量<small id="rain-note">${androidHost?`${rainLabel()} · 下雨时生效`:rainLabel()}</small></div><input id="rain-amount" type="range" aria-label="雨量" min="0" max="1" step="0.05" value="${settings.rainAmount}"/></div>`:'';
+  const snowRow=amountRows.snow?`<div class="setting-row"><div>雪量<small id="snow-note">${androidHost?`${snowLabel()} · 落雪时生效，荷叶上会渐渐积雪`:`${snowLabel()} · 荷叶渐积雪`}</small></div><input id="snow-amount" type="range" aria-label="雪量" min="0" max="1" step="0.05" value="${settings.snowAmount}"/></div>`:'';
+  const groups=`<div id="manual-groups" ${settings.followNow?'hidden':''}><h3>四季</h3><div class="tabs">${seasonTabs}</div><h3>昼夜</h3><div class="seg" role="group" aria-label="昼与夜"><button class="seg-btn ${settings.night?'':'selected'}" data-daynight="day" aria-pressed="${!settings.night}">昼 · 四时</button><button class="seg-btn ${settings.night?'selected':''}" data-daynight="night" aria-pressed="${settings.night}">夜 · 四相</button></div><div class="tabs" id="day-tabs" ${settings.night?'hidden':''}>${dayTabs}</div><div class="tabs" id="night-tabs" ${settings.night?'':'hidden'}>${moonTabs}</div><p class="small-note" style="margin:9px 0 0">选夜晚会自动放慢鱼、走节能画质。</p><h3>天象</h3><div class="weather-options">${weatherTabs}</div>${rainRow}${snowRow}</div>`;
   const solar=`<h3 id="solar-head">节气 <span class="small-note">节气当天在此亮相，前一日有预告</span></h3><div id="solar-panel"></div>`;
   $('#panel-content').innerHTML=`<p class="description">四时流转：换个季节，换段日光，或者让夜色落下。</p>${card}${groups}${solar}<div class="weather-info" id="weather-info"></div><p class="dialog-footer">城市查询仅发送城市名称：中国城市用内置坐标表离线匹配，境外城市才联网。<br>天气与日出日落使用所选城市坐标，数据由 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 提供，无需 API 密钥。</p>`;
   updateWeatherInfo();
@@ -859,8 +1020,8 @@ function renderWeather(){
   document.querySelectorAll('[data-dayphase]').forEach(b=>b.addEventListener('click',()=>{followOff();const was=settings.night;settings.dayPhase=b.dataset.dayphase;settings.night=false;settings.nightEco=nextNightEco(was,false,settings.nightEco);redraw();}));
   document.querySelectorAll('[data-moonphase]').forEach(b=>b.addEventListener('click',()=>{followOff();const was=settings.night;settings.moonPhase=b.dataset.moonphase;settings.night=true;settings.nightEco=nextNightEco(was,true,settings.nightEco);redraw();}));
   document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>{followOff();settings.weather=b.dataset.weather;weatherRequest++;persist();applyWeather();pickVerse(false);renderWeather();}));
-  $('#rain-amount').addEventListener('input',e=>{settings.rainAmount=Number(e.target.value);$('#rain-note').firstChild.textContent=`${rainLabel()} · 下雨时生效`;applyWeather();scheduleSave();});
-  $('#snow-amount').addEventListener('input',e=>{settings.snowAmount=Number(e.target.value);$('#snow-note').firstChild.textContent=`${snowLabel()} · 落雪时生效，荷叶上会渐渐积雪`;applyWeather();scheduleSave();});
+  $('#rain-amount')?.addEventListener('input',e=>{settings.rainAmount=Number(e.target.value);const note=$('#rain-note');if(note)note.textContent=androidHost?`${rainLabel()} · 下雨时生效`:rainLabel();applyWeather();scheduleSave();});
+  $('#snow-amount')?.addEventListener('input',e=>{settings.snowAmount=Number(e.target.value);const note=$('#snow-note');if(note)note.textContent=androidHost?`${snowLabel()} · 落雪时生效，荷叶上会渐渐积雪`:`${snowLabel()} · 荷叶渐积雪`;applyWeather();scheduleSave();});
   $('#city-change')?.addEventListener('click',()=>{const form=$('#city-form');if(!form)return;form.hidden=false;$('#city-input')?.focus();});
   $('#city-form').addEventListener('submit',searchCity);
   const toggle=async on=>{
@@ -1080,10 +1241,10 @@ function wallpaperBlockHtml(){
     +`<p class="lock-note wp-scope-tip" id="wp-scope-tip">在 vivo 预览页选择应用范围时请选「桌面」；选「锁屏与桌面」会把锁屏也换成动态壁纸，已设的静态锁屏图会被覆盖。</p>`
     +`</div>`;
 }
-// 「互动方式」一行：投喂（默认）/ 观鱼，两个胶囊按钮，选中态随 interact 变化（syncInteractUI 同步）。
+// 「互动方式」一行：投喂 / 撩拨 / 落花三态胶囊，选中态随 interact 变化（syncInteractUI 同步）。
 function interactBlockHtml(){
-  const pill=(v,title,desc)=>{const on=(interact===v);return `<button type="button" class="interact-pill${on?' selected':''}" data-interact="${v}" role="radio" aria-checked="${on?'true':'false'}" aria-pressed="${on?'true':'false'}"><b>${title}</b><small>${desc}</small></button>`;};
-  return `<div class="setting-row interact-block"><div class="wp-head">互动方式<small>点水面时池塘怎么回应；App 与桌面互动壁纸同步</small></div><div class="interact-pills" role="radiogroup" aria-label="互动方式">${pill('feed','投喂','点水面投下鱼食')}${pill('watch','观鱼','不投食，点水惊得鱼儿散开')}</div></div>`;
+  const pill=mode=>{const t=androidInteractView(mode);const on=interact===t.mode;return `<button type="button" class="interact-pill${on?' selected':''}" data-interact="${t.mode}" role="radio" aria-checked="${on?'true':'false'}" aria-pressed="${on?'true':'false'}"><b>${t.name}</b><small>${t.desc}</small></button>`;};
+  return `<div class="setting-row interact-block"><div class="wp-head">互动方式<small>点水面时池塘怎么回应；App 与桌面互动壁纸同步</small></div><div class="interact-pills" role="radiogroup" aria-label="互动方式">${INTERACT_MODES.map(pill).join('')}</div></div>`;
 }
 // 从系统壁纸页/预览页回来（App onResume → __pondWallpaperRefresh；页面 visibilitychange）就地刷新卡片，不重绘整个面板（保留滚动位置）。
 function applyWallpaperCard(){
@@ -1108,24 +1269,137 @@ function refreshWallpaperCard(){
   wpCardTimers=[500,1200,2500,4500,7000].map(ms=>setTimeout(applyWallpaperCard,ms));
 }
 window.__pondWallpaperRefresh=refreshWallpaperCard;
-function renderSettings(){$('#panel-content').innerHTML=`<p class="description">将这半亩方塘，变成你独有的天光云影。</p><div class="setting-row"><div>诗句<small>切换天气或季节时随机，也可点击左侧诗句或此按钮换一句</small></div><button id="next-verse" class="secondary" type="button">换一句</button></div><div class="setting-row"><div>游动速度<small>慢一点，也是一种生活</small></div><input id="swim-speed" type="range" aria-label="游动速度" min="0.3" max="2" step="0.1" value="${settings.speed}"/></div>${[['turtles','小乌龟','两位慢悠悠的池塘住客'],['crabs','小螃蟹','在池边石头上横着走，一有动静就钻进水里'],['silverCarp','青鲢鱼','银鳞结伴，穿梭于锦鲤之间'],['butterflies','蝴蝶与蜻蜓','晴日蝶舞，蜻蜓点水，夜里萤火点点'],['names','显示锦鲤名字','在水面认出你的每一位朋友'],['weatherFloat','右上角信息卡片','时间、农历、节气、天气、寄语与诗词都在右上角显示']].filter(([k])=>!androidHost||k!=='weatherFloat').map(([k,n,d])=>`<div class="setting-row"><div>${n}<small>${d}</small></div><input data-setting="${k}" type="checkbox" aria-label="${n}" ${settings[k]?'checked':''}/></div>`).join('')}${androidHost?`<div class="setting-row android-clock-head"><div>时间位置<small>在池塘画面里直接拖动时间卡片；默认停在 Dock 正上方。拖动后点底部「设为默认」可记住，长按「设为默认」可清除。</small></div><button type="button" id="clock-adjust-open" class="secondary">调整位置</button></div>`:''}<div class="setting-row"><div>画面品质<small>节能模式限制至 30 帧；入夜自动切到节能档，可手动改回 60 帧</small></div><select id="quality" aria-label="画面品质"><option value="high" ${effectiveQuality()==='high'?'selected':''}>细腻 · 60 帧</option><option value="eco" ${effectiveQuality()==='eco'?'selected':''}>节能 · 30 帧</option></select></div><h3>声音</h3><div class="setting-row"><div>总音量<small>底栏喇叭可随时开关全部声音</small></div><input id="volume" type="range" aria-label="总音量" min="0" max="1" step="0.05" value="${settings.volume}"/></div><div class="setting-row"><div>水声<small>池畔流水，独立于天气</small></div><div class="sound-ctl"><input data-vol="waterVol" type="range" aria-label="水声音量" min="0" max="1" step="0.05" value="${settings.waterVol}"/><select id="water-type" aria-label="水声">${[['stream','溪流潺潺'],['spring','山泉叮咚'],['cascade','叠水瀑声'],['lapping','池水轻漾'],['bamboo','竹筒惊鹿'],['off','关闭']].map(([v,n])=>`<option value="${v}" ${(settings.water?settings.waterType:'off')===v?'selected':''}>${n}</option>`).join('')}</select></div></div>${[['weatherSound','weatherVol','天气环境音','晴有鸟鸣、阴闻布谷、雨落池塘、雪有寒鸦、夏夜虫蛙']].map(([k,v,n,d])=>`<div class="setting-row"><div>${n}<small>${d}</small></div><div class="sound-ctl"><input data-vol="${v}" type="range" aria-label="${n}音量" min="0" max="1" step="0.05" value="${settings[v]}"/><input data-sound="${k}" type="checkbox" aria-label="${n}" ${settings[k]?'checked':''}/></div></div>`).join('')}<div class="setting-row"><div>禅意音乐<small>稀疏几声，不扰清静</small></div><div class="sound-ctl"><input data-vol="musicVol" type="range" aria-label="禅意音乐音量" min="0" max="1" step="0.05" value="${settings.musicVol}"/><select id="music" aria-label="禅意音乐">${[['guqin','古琴'],['bowl','颂钵'],['chimes','风铃'],['off','关闭']].map(([v,n])=>`<option value="${v}" ${settings.music===v?'selected':''}>${n}</option>`).join('')}</select></div></div><div class="setting-row"><div>白噪声<small>学习工作时的专注背景音，连续稳定不打扰</small></div><div class="sound-ctl"><input data-vol="noiseVol" type="range" aria-label="白噪声音量" min="0" max="1" step="0.05" value="${settings.noiseVol}"/><select id="noise-type" aria-label="专注背景音"><option value="off" ${settings.noiseType==='off'?'selected':''}>关闭</option><optgroup label="基础噪声">${[['white','白噪声'],['pink','粉噪声'],['brown','棕噪声']].map(([v,n])=>`<option value="${v}" ${settings.noiseType===v?'selected':''}>${n}</option>`).join('')}</optgroup>${PondAudio.CUSTOM_SOUNDS.length?`<optgroup label="我的音频">${PondAudio.CUSTOM_SOUNDS.map(s=>`<option value="${s.id}" ${settings.noiseType===s.id?'selected':''}>${s.name}</option>`).join('')}</optgroup>`:''}</select></div></div><div class="setting-row"><div>互动水声<small>投喂、吞食与轻点水面的声音</small></div><input data-sound="sfx" type="checkbox" aria-label="互动水声" ${settings.sfx?'checked':''}/></div>${window.PondHost?wallpaperBlockHtml():''}${androidHost&&window.PondHost?interactBlockHtml():''}${androidHost&&window.PondHost?lockscreenBlockHtml():''}${androidHost&&window.PondHost?loopBlockHtml():''}<div class="form-actions"><span class="small-note">锦鲤和投喂记录会自动保存在此设备</span><button id="fullscreen" class="secondary">全屏观鱼</button></div><div class="dialog-footer">空格：在池塘中央投喂（先点水面）<br>H：隐藏 / 显示界面 · Esc：退出面板或沉浸模式</div>`;$('#set-wallpaper')?.addEventListener('click',()=>{if(!window.PondHost)return;if(PondHost.isWallpaperActive()){if(PondHost.openWallpaperSettings)PondHost.openWallpaperSettings();else if(PondHost.openLockWallpaperSettings)PondHost.openLockWallpaperSettings();}else PondHost.setWallpaper();});
-  document.querySelectorAll('[data-interact]').forEach(b=>b.addEventListener('click',()=>{if(!androidHost)return;setInteract(b.dataset.interact);toast(interact==='watch'?'互动方式：观鱼 · 桌面壁纸点水也只惊不喂':'互动方式：投喂 · 桌面壁纸点水会投下鱼食');}));
+function desktopSettingsHtml(){return `<p class="description settings-lead">将这半亩方塘，变成你独有的天光云影。</p><div class="setting-row"><div>诗句<small title="切换天气或季节时随机，点击诗句或此按钮换一句">点击换一句</small></div><button id="next-verse" class="secondary" type="button">换一句</button></div><div class="setting-row"><div>诗词位置<small title="靠左会在画面左侧给桌面图标留出安全边距">避开图标与鱼群</small></div><select id="verse-pos" aria-label="诗词位置"><option value="right" ${settings.versePos==='right'?'selected':''}>靠右</option><option value="left" ${settings.versePos==='left'?'selected':''}>靠左</option><option value="hidden" ${settings.versePos==='hidden'?'selected':''}>隐藏</option></select></div><div class="setting-row"><div>游动速度<small title="慢一点，也是一种生活">拖动调速</small></div><input id="swim-speed" type="range" aria-label="游动速度" min="0.3" max="2" step="0.1" value="${settings.speed}"/></div>${[['turtles','小乌龟','池边慢行','两位慢悠悠的池塘住客'],['crabs','小螃蟹','受惊即躲','在池边石头上横着走，一有动静就钻进水里'],['silverCarp','青鲢鱼','成群伴游','银鳞结伴，穿梭于锦鲤之间'],['butterflies','蝴蝶与蜻蜓','晴舞夜萤','晴日蝶舞，蜻蜓点水，夜里萤火点点'],['names','显示锦鲤名字','水面显示名字','在水面认出你的每一位朋友'],['weatherFloat','右上角信息卡片','显示右上角卡片','时间、农历、节气、天气、寄语与诗词都在右上角显示']].map(([k,n,d,t])=>`<div class="setting-row"><div>${n}<small title="${t}">${d}</small></div><input data-setting="${k}" type="checkbox" aria-label="${n}" ${settings[k]?'checked':''}/></div>`).join('')}<div class="setting-row"><div>画面品质<small title="节能模式限制至 30 帧；入夜自动切到节能档，可手动改回 60 帧">入夜自动 30 帧</small></div><select id="quality" aria-label="画面品质"><option value="high" ${effectiveQuality()==='high'?'selected':''}>细腻 · 60 帧</option><option value="eco" ${effectiveQuality()==='eco'?'selected':''}>节能 · 30 帧</option></select></div><div class="form-actions form-actions-note"><span class="small-note">自动保存在本机</span></div><details class="settings-help"><summary>快捷键与小提示</summary><div>空格：在池塘中央投喂（先点水面）<br>H：隐藏 / 显示界面 · Esc：退出面板或沉浸模式<br>底栏喇叭：左键开关声音，悬停调总音量，右键更多设置</div></details>`;}
+function renderSettings(){$('#panel-content').innerHTML=androidHost?`<p class="description">将这半亩方塘，变成你独有的天光云影。</p><div class="setting-row"><div>诗句<small>切换天气或季节时随机，也可点击左侧诗句或此按钮换一句</small></div><button id="next-verse" class="secondary" type="button">换一句</button></div><div class="setting-row"><div>游动速度<small>慢一点，也是一种生活</small></div><input id="swim-speed" type="range" aria-label="游动速度" min="0.3" max="2" step="0.1" value="${settings.speed}"/></div>${[['turtles','小乌龟','两位慢悠悠的池塘住客'],['crabs','小螃蟹','在池边石头上横着走，一有动静就钻进水里'],['silverCarp','青鲢鱼','银鳞结伴，穿梭于锦鲤之间'],['butterflies','蝴蝶与蜻蜓','晴日蝶舞，蜻蜓点水，夜里萤火点点'],['names','显示锦鲤名字','在水面认出你的每一位朋友'],['weatherFloat','右上角信息卡片','时间、农历、节气、天气、寄语与诗词都在右上角显示']].filter(([k])=>!androidHost||k!=='weatherFloat').map(([k,n,d])=>`<div class="setting-row"><div>${n}<small>${d}</small></div><input data-setting="${k}" type="checkbox" aria-label="${n}" ${settings[k]?'checked':''}/></div>`).join('')}${androidHost?`<div class="setting-row android-clock-head"><div>时间位置<small>在池塘画面里直接拖动时间卡片；默认停在 Dock 正上方。拖动后点底部「设为默认」可记住，长按「设为默认」可清除。</small></div><button type="button" id="clock-adjust-open" class="secondary">调整位置</button></div>`:''}<div class="setting-row"><div>画面品质<small>节能模式限制至 30 帧；入夜自动切到节能档，可手动改回 60 帧</small></div><select id="quality" aria-label="画面品质"><option value="high" ${effectiveQuality()==='high'?'selected':''}>细腻 · 60 帧</option><option value="eco" ${effectiveQuality()==='eco'?'selected':''}>节能 · 30 帧</option></select></div><h3>声音</h3><div class="setting-row"><div>总音量<small>底栏喇叭可随时开关全部声音</small></div><input id="volume" type="range" aria-label="总音量" min="0" max="1" step="0.05" value="${settings.volume}"/></div><div class="setting-row"><div>水声<small>池畔流水，独立于天气</small></div><div class="sound-ctl"><input data-vol="waterVol" type="range" aria-label="水声音量" min="0" max="1" step="0.05" value="${settings.waterVol}"/><select id="water-type" aria-label="水声">${[['stream','溪流潺潺'],['spring','山泉叮咚'],['cascade','叠水瀑声'],['lapping','池水轻漾'],['bamboo','竹筒惊鹿'],['off','关闭']].map(([v,n])=>`<option value="${v}" ${(settings.water?settings.waterType:'off')===v?'selected':''}>${n}</option>`).join('')}</select></div></div>${[['weatherSound','weatherVol','天气环境音','晴有鸟鸣、阴闻布谷、雨落池塘、雪有寒鸦、夏夜虫蛙']].map(([k,v,n,d])=>`<div class="setting-row"><div>${n}<small>${d}</small></div><div class="sound-ctl"><input data-vol="${v}" type="range" aria-label="${n}音量" min="0" max="1" step="0.05" value="${settings[v]}"/><input data-sound="${k}" type="checkbox" aria-label="${n}" ${settings[k]?'checked':''}/></div></div>`).join('')}<div class="setting-row"><div>禅意音乐<small>稀疏几声，不扰清静</small></div><div class="sound-ctl"><input data-vol="musicVol" type="range" aria-label="禅意音乐音量" min="0" max="1" step="0.05" value="${settings.musicVol}"/><select id="music" aria-label="禅意音乐">${[['guqin','古琴'],['bowl','颂钵'],['chimes','风铃'],['off','关闭']].map(([v,n])=>`<option value="${v}" ${settings.music===v?'selected':''}>${n}</option>`).join('')}</select></div></div><div class="setting-row"><div>白噪声<small>学习工作时的专注背景音，连续稳定不打扰</small></div><div class="sound-ctl"><input data-vol="noiseVol" type="range" aria-label="白噪声音量" min="0" max="1" step="0.05" value="${settings.noiseVol}"/><select id="noise-type" aria-label="专注背景音"><option value="off" ${settings.noiseType==='off'?'selected':''}>关闭</option><optgroup label="基础噪声">${[['white','白噪声'],['pink','粉噪声'],['brown','棕噪声']].map(([v,n])=>`<option value="${v}" ${settings.noiseType===v?'selected':''}>${n}</option>`).join('')}</optgroup>${PondAudio.CUSTOM_SOUNDS.length?`<optgroup label="我的音频">${PondAudio.CUSTOM_SOUNDS.map(s=>`<option value="${s.id}" ${settings.noiseType===s.id?'selected':''}>${s.name}</option>`).join('')}</optgroup>`:''}</select></div></div><div class="setting-row"><div>互动水声<small>投喂、吞食与轻点水面的声音</small></div><input data-sound="sfx" type="checkbox" aria-label="互动水声" ${settings.sfx?'checked':''}/></div>${window.PondHost?wallpaperBlockHtml():''}${androidHost&&window.PondHost?interactBlockHtml():''}${androidHost&&window.PondHost?lockscreenBlockHtml():''}${androidHost&&window.PondHost?loopBlockHtml():''}<div class="form-actions android-form-actions"><span class="small-note">锦鲤和投喂记录会自动保存在此设备</span></div>`:desktopSettingsHtml();$('#set-wallpaper')?.addEventListener('click',()=>{if(!window.PondHost)return;if(PondHost.isWallpaperActive()){if(PondHost.openWallpaperSettings)PondHost.openWallpaperSettings();else if(PondHost.openLockWallpaperSettings)PondHost.openLockWallpaperSettings();}else PondHost.setWallpaper();});
+  document.querySelectorAll('[data-interact]').forEach(b=>b.addEventListener('click',()=>{if(!androidHost)return;setInteract(b.dataset.interact);androidHaptic();const av=androidInteractView(interact);toast(`互动方式：${av.name} · ${av.desc}`);}));
 document.querySelectorAll('.lock-thumb').forEach(b=>b.addEventListener('click',()=>{lockPreset=b.dataset.lock;document.querySelectorAll('.lock-thumb').forEach(x=>{const on=x===b;x.classList.toggle('selected',on);x.setAttribute('aria-pressed',on?'true':'false');});}));
 $('#set-lock-wallpaper')?.addEventListener('click',()=>{if(window.PondHost&&PondHost.setLockWallpaper)PondHost.setLockWallpaper(lockPreset);});
 $('#pick-lock-wallpaper')?.addEventListener('click',()=>{if(window.PondHost&&PondHost.pickLockWallpaper)PondHost.pickLockWallpaper();});
-$('#export-loop')?.addEventListener('click',()=>openLoopConfirm());$('#next-verse').addEventListener('click',()=>pickVerse(true));$('#swim-speed').addEventListener('input',e=>{settings.speed=Number(e.target.value);scheduleSave();});document.querySelectorAll('[data-setting]').forEach(input=>input.addEventListener('change',()=>{settings[input.dataset.setting]=input.checked;if(input.dataset.setting==='silverCarp'){simulation.residentsOn=settings.silverCarp;simulation.residents.forEach(f=>f.spriteReady=false);uploadSprites();updateMeta();}renderWeatherFloat();persist();}));
-$('#quality').addEventListener('change',e=>{const v=e.target.value;if(settings.night){settings.quality=v;settings.nightEco=v!=='high';}else{settings.quality=v;settings.nightEco=true;}resize();persist();});const hint=()=>{if(!sound.active)toast('点击底栏喇叭即可试听');};$('#water-type').addEventListener('change',e=>{settings.water=e.target.value!=='off';if(settings.water)settings.waterType=e.target.value;sound.configure(settings);persist();hint();});$('#music').addEventListener('change',e=>{settings.music=e.target.value;sound.configure(settings);persist();hint();});$('#noise-type').addEventListener('change',e=>{settings.noiseType=e.target.value;sound.configure(settings);persist();hint();});document.querySelectorAll('[data-sound]').forEach(input=>input.addEventListener('change',()=>{settings[input.dataset.sound]=input.checked;sound.configure(settings);persist();hint();}));document.querySelectorAll('[data-vol]').forEach(input=>input.addEventListener('input',()=>{settings[input.dataset.vol]=Number(input.value);sound.configure(settings);scheduleSave();}));$('#volume').addEventListener('input',e=>{settings.volume=Number(e.target.value);sound.configure(settings);scheduleSave();});$('#fullscreen').addEventListener('click',async()=>{dialog.close();setZen(true);try{await document.documentElement.requestFullscreen();}catch{toast('已进入沉浸模式，此浏览器暂不支持全屏');}});}
-function setZen(value){zen=value;document.body.classList.toggle('zen',zen);const floatEl=$('#weather-float');document.querySelectorAll('.ui').forEach(el=>{if(el!==floatEl)el.inert=zen;});$('#exit-zen').hidden=!zen;$('#zen-button').setAttribute('aria-label',zen?'退出沉浸模式':'进入沉浸模式');}
+$('#export-loop')?.addEventListener('click',()=>openLoopConfirm());$('#next-verse').addEventListener('click',()=>pickVerse(true));$('#verse-pos')?.addEventListener('change',e=>{settings.versePos=normalizeVersePos(e.target.value);applyVersePos();persist();});$('#swim-speed').addEventListener('input',e=>{settings.speed=Number(e.target.value);scheduleSave();});document.querySelectorAll('[data-setting]').forEach(input=>input.addEventListener('change',()=>{settings[input.dataset.setting]=input.checked;if(input.dataset.setting==='silverCarp'){simulation.residentsOn=settings.silverCarp;simulation.residents.forEach(f=>f.spriteReady=false);uploadSprites();updateMeta();}renderWeatherFloat();persist();}));
+$('#quality').addEventListener('change',e=>{const v=e.target.value;if(settings.night){settings.quality=v;settings.nightEco=v!=='high';}else{settings.quality=v;settings.nightEco=true;}resize();persist();});
+ // 安卓保留原设置页声音区与事件；Windows/网页端声音已移至底栏喇叭和独立浮层（initDesktopSoundUi 接线），此处不再挂接。
+ if(androidHost){const hint=()=>{if(!sound.active)toast('点击底栏喇叭即可试听');};$('#water-type').addEventListener('change',e=>{settings.water=e.target.value!=='off';if(settings.water)settings.waterType=e.target.value;sound.configure(settings);persist();hint();});$('#music').addEventListener('change',e=>{settings.music=e.target.value;sound.configure(settings);persist();hint();});$('#noise-type').addEventListener('change',e=>{settings.noiseType=e.target.value;sound.configure(settings);persist();hint();});document.querySelectorAll('[data-sound]').forEach(input=>input.addEventListener('change',()=>{settings[input.dataset.sound]=input.checked;sound.configure(settings);persist();hint();}));document.querySelectorAll('[data-vol]').forEach(input=>input.addEventListener('input',()=>{settings[input.dataset.vol]=Number(input.value);sound.configure(settings);scheduleSave();}));$('#volume').addEventListener('input',e=>{settings.volume=Number(e.target.value);sound.configure(settings);scheduleSave();});}
+ $('#fullscreen')?.addEventListener('click',async()=>{if(androidHost)return;dialog.close();setZen(true);try{await document.documentElement.requestFullscreen();}catch{toast('已进入沉浸模式，此浏览器暂不支持全屏');}});}
+function setZen(value){zen=value;document.body.classList.toggle('zen',zen);const floatEl=$('#weather-float');document.querySelectorAll('.ui').forEach(el=>{if(el!==floatEl)el.inert=zen;});$('#exit-zen').hidden=!zen;syncPondCursor();$('#zen-button').setAttribute('aria-label',zen?'退出沉浸模式':'进入沉浸模式');if(zen){closeSoundPanel(false);hideSoundMini();}}
 $('#zen-button').addEventListener('click',()=>setZen(true));$('#exit-zen').addEventListener('click',()=>{setZen(false);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});});
-document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if(e.key==='Escape'&&!dialog.open)setZen(false);if(e.key.toLowerCase()==='h'&&!dialog.open)setZen(!zen);});
+document.addEventListener('keydown',e=>{if(androidHost)return;if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if(e.key==='Escape'&&!dialog.open&&!desktopSoundPanelOpen())setZen(false);if(e.key.toLowerCase()==='h'&&!dialog.open&&!desktopSoundPanelOpen())setZen(!zen);});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)setZen(false);});
-function updateSoundButton(on){$('#sound-button').innerHTML=icon(on?'sound':'sound-off');$('#sound-button').setAttribute('aria-pressed',on);$('#sound-button').setAttribute('aria-label',on?'关闭声音':'开启声音');}
+function updateSoundButton(on){
+  const btn=$('#sound-button');if(!btn)return;
+  const pct=Math.round((Number(settings.volume)||0)*100),audible=!!on&&(androidHost||settings.volume>0);
+  btn.innerHTML=icon(audible?'sound':'sound-off');
+  btn.setAttribute('aria-pressed',on?'true':'false');
+  btn.setAttribute('aria-label',on?`关闭声音（总音量 ${pct}%）`:`开启声音（总音量 ${pct}%）`);
+  btn.title=androidHost?(on?'点击关闭声音':'点击开启声音'):(on?`声音已开启 · 总音量 ${pct}% · 左键静音，右键更多设置`:`声音已关闭 · 左键开启，右键更多设置`);
+  btn.classList.toggle('sound-on',!!on);btn.classList.toggle('sound-muted',!audible);
+}
 let soundSyncing=false;
 // Follow the saved sound setting. The desktop wallpaper's pages carry no controls of their own (the bottom bar is
 // hidden in wallpaper mode and taps on the desktop become food), so this is the only way they can ever play sound.
-async function syncSound(){if(soundSyncing)return sound.active;soundSyncing=true;try{const on=await sound.setActive(settings.soundOn);updateSoundButton(on);return on;}catch{return false;}finally{soundSyncing=false;}}
-async function toggleSound(){try{settings.soundOn=!sound.active;const on=await sound.setActive(settings.soundOn);updateSoundButton(on);toast(on?'声音已开启，可在设置里分别调节水声、环境音与音乐':'声音已关闭');persist();}catch{toast('当前浏览器无法播放声音');}}
+async function syncSound(){if(soundSyncing)return sound.active;soundSyncing=true;try{if(settings.soundOn&&!(Number(settings.volume)>0)){const restored=restoreMasterVolume(settings.volume,settings.lastVolume);settings.volume=restored;settings.lastVolume=restored;}sound.configure(settings);const on=await sound.setActive(settings.soundOn);updateSoundButton(on);syncSoundUi();return on;}catch{return false;}finally{soundSyncing=false;}}
+function soundHint(){if(!sound.active)toast('点击底栏喇叭即可试听');}
+async function toggleSound(){
+  const wantOn=!sound.active;
+  try{
+    if(wantOn){
+      const restored=restoreMasterVolume(settings.volume,settings.lastVolume);
+      if(restored!==settings.volume||!(Number(settings.volume)>0)){settings.volume=restored;settings.lastVolume=restored;}
+    }
+    settings.soundOn=wantOn;sound.configure(settings);
+    const on=await sound.setActive(settings.soundOn);
+    updateSoundButton(on);syncSoundUi();
+    toast(on?'声音已开启':'声音已关闭');
+    persist();
+  }catch{settings.soundOn=!wantOn;updateSoundButton(sound.active);syncSoundUi();toast('当前浏览器无法播放声音');}
+}
+// ===== 1.3.4（仅 Windows/网页）：底栏喇叭迷你卡片 + 完整声音浮层 =====
+var soundUiReady=false,soundHovering=false,soundFocusWithin=false,soundMiniTimer=0;
+function desktopSoundPanelOpen(){const p=$('#sound-panel');return !!(p&&p.open);}
+function showSoundMini(){if(androidHost||desktopSoundPanelOpen())return;const m=$('#sound-mini');if(!m)return;syncSoundUi();m.hidden=false;$('#sound-button')?.setAttribute('aria-expanded','true');}
+function hideSoundMini(){const m=$('#sound-mini');if(m)m.hidden=true;const b=$('#sound-button');if(b)b.setAttribute('aria-expanded',desktopSoundPanelOpen()?'true':'false');}
+function openSoundPanel(){
+  if(androidHost)return;const p=$('#sound-panel');if(!p||p.open)return;
+  hideSoundMini();syncSoundUi();p.showModal();
+  const b=$('#sound-button');if(b)b.setAttribute('aria-expanded','true');
+  try{(p.querySelector('#sound-panel-close')||p.querySelector('input,button,select'))?.focus({preventScroll:true});}catch{}
+}
+function closeSoundPanel(returnFocus){
+  if(androidHost)return;const p=$('#sound-panel');if(!p||!p.open)return;
+  p.close();const b=$('#sound-button');if(b)b.setAttribute('aria-expanded','false');
+  if(returnFocus)try{b?.focus({preventScroll:true});}catch{}
+}
+function soundPanelHtml(){
+  const waterOpts=[['stream','溪流潺潺'],['spring','山泉叮咚'],['cascade','叠水瀑声'],['lapping','池水轻漾'],['bamboo','竹筒惊鹿']];
+  const musicOpts=[['guqin','古琴'],['bowl','颂钵'],['chimes','风铃']];
+  const noiseOpts=[['white','白噪声'],['pink','粉噪声'],['brown','棕噪声']];
+  return `<div class="sound-panel-head"><h2 id="sound-panel-title">声音</h2><button type="button" id="sound-panel-close" class="sound-close" aria-label="关闭声音设置">×</button></div>
+  <div class="sound-master"><div class="sound-master-head"><span>总音量</span><span class="sound-val" data-master-val></span></div><input type="range" data-master-volume aria-label="总音量" min="0" max="1" step="0.05" value="${settings.volume}"/></div>
+  <div class="sound-list">
+    <div class="sound-item" data-sound-item="water"><div class="sound-head"><span class="sound-name">水声</span><input class="sound-switch" type="checkbox" role="switch" data-sound-toggle="water" aria-label="水声"/></div><div class="sound-extra" data-extra="water" hidden><label class="sound-field"><span>音源</span><select id="sound-water-type" data-sound-select="water" aria-label="水声音源">${waterOpts.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label><label class="sound-field sound-field-grow"><span>音量</span><input type="range" data-vol="waterVol" aria-label="水声音量" min="0" max="1" step="0.05" value="${settings.waterVol}"/></label></div></div>
+    <div class="sound-item" data-sound-item="weatherSound"><div class="sound-head"><span class="sound-name">天气环境音</span><input class="sound-switch" type="checkbox" role="switch" data-sound-toggle="weatherSound" aria-label="天气环境音"/></div><div class="sound-extra" data-extra="weatherSound" hidden><label class="sound-field sound-field-grow"><span>音量</span><input type="range" data-vol="weatherVol" aria-label="天气环境音音量" min="0" max="1" step="0.05" value="${settings.weatherVol}"/></label></div></div>
+    <div class="sound-item" data-sound-item="music"><div class="sound-head"><span class="sound-name">禅意音乐</span><input class="sound-switch" type="checkbox" role="switch" data-sound-toggle="music" aria-label="禅意音乐"/></div><div class="sound-extra" data-extra="music" hidden><label class="sound-field"><span>音源</span><select id="sound-music" data-sound-select="music" aria-label="禅意音乐音源">${musicOpts.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label><label class="sound-field sound-field-grow"><span>音量</span><input type="range" data-vol="musicVol" aria-label="禅意音乐音量" min="0" max="1" step="0.05" value="${settings.musicVol}"/></label></div></div>
+    <div class="sound-item" data-sound-item="noise"><div class="sound-head"><span class="sound-name">专注背景音</span><input class="sound-switch" type="checkbox" role="switch" data-sound-toggle="noise" aria-label="专注背景音"/></div><div class="sound-extra" data-extra="noise" hidden><label class="sound-field"><span>音源</span><select id="sound-noise" data-sound-select="noise" aria-label="专注背景音音源"><optgroup label="基础噪声">${noiseOpts.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</optgroup>${PondAudio.CUSTOM_SOUNDS.length?`<optgroup label="我的音频">${PondAudio.CUSTOM_SOUNDS.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</optgroup>`:''}</select></label><label class="sound-field sound-field-grow"><span>音量</span><input type="range" data-vol="noiseVol" aria-label="专注背景音音量" min="0" max="1" step="0.05" value="${settings.noiseVol}"/></label></div></div>
+    <div class="sound-item" data-sound-item="sfx"><div class="sound-head"><span class="sound-name">互动水声</span><input class="sound-switch" type="checkbox" role="switch" data-sound-toggle="sfx" aria-label="互动水声"/></div><div class="sound-tip">投喂与点水声，受总音量控制</div></div>
+  </div>`;
+}
+function syncSoundUi(){
+  if(androidHost||!soundUiReady)return;
+  const st=soundUiState(settings);
+  document.querySelectorAll('[data-master-volume]').forEach(el=>{if(Number(el.value)!==st.master)el.value=st.master;});
+  document.querySelectorAll('[data-master-val]').forEach(el=>{el.textContent=Math.round(st.master*100)+'%';});
+  for(const key of ['water','weatherSound','music','noise','sfx']){
+    const data=st[key],t=$(`#sound-panel [data-sound-toggle="${key}"]`);if(t)t.checked=!!data.on;
+    const extra=$(`#sound-panel [data-extra="${key}"]`);if(extra)extra.hidden=!data.extra;
+  }
+  const ws=$('#sound-water-type');if(ws&&PondAudio.WATERS.includes(st.water.source))ws.value=st.water.source;
+  const ms=$('#sound-music');if(ms)ms.value=st.music.source;
+  const ns=$('#sound-noise');if(ns)ns.value=st.noise.source;
+  document.querySelectorAll('#sound-panel [data-vol]').forEach(el=>{const k=el.dataset.vol;if(k&&Number.isFinite(Number(settings[k]))&&Number(el.value)!==Number(settings[k]))el.value=settings[k];});
+  updateSoundButton(sound.active);
+}
+function onSoundToggle(key,checked){
+  if(key==='water')settings.water=checked;
+  else if(key==='weatherSound')settings.weatherSound=checked;
+  else if(key==='music'){
+    if(checked){settings.music=restoreSoundSource(settings.music,settings.musicLast,'guqin');settings.musicLast=settings.music;}
+    else{if(settings.music!=='off')settings.musicLast=settings.music;settings.music='off';}
+  }else if(key==='noise'){
+    if(checked){settings.noiseType=restoreSoundSource(settings.noiseType,settings.noiseLast,'white');settings.noiseLast=settings.noiseType;}
+    else{if(settings.noiseType!=='off')settings.noiseLast=settings.noiseType;settings.noiseType='off';}
+  }else if(key==='sfx')settings.sfx=checked;
+  sound.configure(settings);syncSoundUi();persist();soundHint();
+}
+function initDesktopSoundUi(){
+  if(androidHost||soundUiReady)return;
+  const btn=$('#sound-button');if(!btn)return;
+  btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-controls','sound-panel');btn.setAttribute('aria-expanded','false');
+  const wrap=document.createElement('span');wrap.className='sound-dock';
+  btn.parentNode.insertBefore(wrap,btn);wrap.appendChild(btn);
+  wrap.insertAdjacentHTML('beforeend',`<div id="sound-mini" class="sound-pop" role="group" aria-label="声音快捷调节" hidden><div class="sound-pop-head"><span>总音量</span><span class="sound-val" data-master-val></span></div><input type="range" data-master-volume aria-label="总音量" min="0" max="1" step="0.05" value="${settings.volume}"/><button type="button" id="sound-more" class="sound-more">更多设置</button></div>`);
+  document.body.insertAdjacentHTML('beforeend',`<dialog id="sound-panel" class="sound-panel" aria-modal="true" aria-labelledby="sound-panel-title">${soundPanelHtml()}</dialog>`);
+  soundUiReady=true;syncSoundUi();
+  wrap.addEventListener('mouseenter',()=>{soundHovering=true;clearTimeout(soundMiniTimer);showSoundMini();});
+  wrap.addEventListener('mouseleave',()=>{soundHovering=false;clearTimeout(soundMiniTimer);soundMiniTimer=setTimeout(()=>{if(soundMiniShouldShow(soundHovering,soundFocusWithin,desktopSoundPanelOpen()))showSoundMini();else hideSoundMini();},140);});
+  wrap.addEventListener('focusin',()=>{soundFocusWithin=true;clearTimeout(soundMiniTimer);showSoundMini();});
+  wrap.addEventListener('focusout',e=>{soundFocusWithin=!!(e.relatedTarget&&wrap.contains(e.relatedTarget));clearTimeout(soundMiniTimer);if(!soundFocusWithin&&!soundHovering)soundMiniTimer=setTimeout(()=>{if(soundMiniShouldShow(soundHovering,soundFocusWithin,desktopSoundPanelOpen()))showSoundMini();else hideSoundMini();},60);});
+  btn.addEventListener('wheel',e=>{e.preventDefault();const dir=e.deltaY<0?1:-1;let v=Math.round(clamp((Number(settings.volume)||0)+dir*0.05,0,1)*100)/100;settings.volume=v;if(v>0)settings.lastVolume=v;sound.configure(settings);updateSoundButton(sound.active);syncSoundUi();scheduleSave();},{passive:false});
+  btn.addEventListener('contextmenu',e=>{e.preventDefault();openSoundPanel();});
+  $('#sound-more')?.addEventListener('click',e=>{e.stopPropagation();openSoundPanel();});
+  $('#sound-panel-close')?.addEventListener('click',()=>closeSoundPanel(true));
+  document.querySelectorAll('[data-master-volume]').forEach(el=>el.addEventListener('input',e=>{let v=clamp(Number(e.target.value),0,1);settings.volume=v;if(v>0)settings.lastVolume=v;sound.configure(settings);updateSoundButton(sound.active);syncSoundUi();scheduleSave();}));
+  document.querySelectorAll('#sound-panel [data-sound-toggle]').forEach(el=>el.addEventListener('change',()=>onSoundToggle(el.dataset.soundToggle,el.checked)));
+  $('#sound-water-type')?.addEventListener('change',e=>{if(!PondAudio.WATERS.includes(e.target.value))return;settings.water=true;settings.waterType=e.target.value;sound.configure(settings);syncSoundUi();persist();soundHint();});
+  $('#sound-music')?.addEventListener('change',e=>{const v=e.target.value;if(!PondAudio.MUSIC.includes(v)||v==='off')return;settings.music=v;settings.musicLast=v;sound.configure(settings);syncSoundUi();persist();soundHint();});
+  $('#sound-noise')?.addEventListener('change',e=>{const v=e.target.value;const sources=[...PondAudio.NOISE_TYPES.filter(x=>x!=='off'),...PondAudio.CUSTOM_SOUNDS.map(s=>s.id)];if(!sources.includes(v))return;settings.noiseType=v;settings.noiseLast=v;sound.configure(settings);syncSoundUi();persist();soundHint();});
+  document.querySelectorAll('#sound-panel [data-vol]').forEach(el=>el.addEventListener('input',()=>{const k=el.dataset.vol;if(!k)return;settings[k]=clamp(Number(el.value),0,1);sound.configure(settings);scheduleSave();}));
+  const sp=$('#sound-panel');
+  // 与 #panel 相同的开合行为：点遮罩外部 / 原生 Esc / 关闭按钮都关闭；关闭后用 close 事件同步 aria-expanded。
+  sp?.addEventListener('click',e=>{if(e.target===sp){const r=sp.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSoundPanel(false);}});
+  sp?.addEventListener('close',()=>{const b=$('#sound-button');if(b)b.setAttribute('aria-expanded','false');});
+  document.addEventListener('keydown',e=>{if(e.key!=='Escape'||desktopSoundPanelOpen())return;const m=$('#sound-mini');if(m&&!m.hidden){hideSoundMini();if(wrap.contains(document.activeElement))btn.focus({preventScroll:true});}},true);
+}
 $('#sound-button').addEventListener('click',toggleSound);
+initDesktopSoundUi();
 if(settings.soundOn)syncSound();
 document.addEventListener('visibilitychange',()=>{last=0;if(sound.context&&sound.active){if(document.hidden)sound.context.suspend();else sound.context.resume();}if(document.hidden)persist();else if(typeof refreshWallpaperCard==='function')refreshWallpaperCard();});
 addEventListener('pagehide',persist);
@@ -1139,8 +1413,18 @@ window.pondControl={
   close(){if(dialog.open)dialog.close();return '';},
   state(){return{weather:settings.weather,night:settings.night,moonPhase:settings.moonPhase,dayPhase:settings.dayPhase,season:settings.background,autoWeather:settings.autoWeather,autoNow:settings.followNow,nowAt:settings.nowAt,nowOffset:settings.nowOffset,soundOn:sound.active,paused,fish:simulation.fish.length,queue:queue.length,fry:simulation.fish.filter(f=>f.fry).length};}
 };
-// A tap on the live wallpaper (CSS px): food while there is room for more, otherwise just a ripple that stirs the koi.
-// 点壁纸：安卓按存档互动方式走（watch 只惊不喂；feed 照旧投喂，鱼食过密只起涟漪）；非安卓行为与 1.3.0 完全一致。
-window.pondTap=(x,y)=>{if(clockAdjusting)return;if(!scene)return;const action=pondTapAction(interact,simulation.food.length,androidHost);if(action==='feed'){feedMode=true;feedAt(x,y);}else{scene.startle(x,y);scene.drop(x,y,9*scene.scale,.9);simulation.scare(x,y,170*scene.scale);if(action==='watch')sound.tap();}};
+// A tap on the live wallpaper (CSS px): desktop follows the active skill (feed / 撩拨 / petals); Android follows the saved three-mode.
+// 点壁纸：安卓按存档互动方式走（投喂落食 / 撩拨生态 / 原位落花，鱼食过密只起涟漪）；夜间有月且点到月/月影热区才捞月，白天与星夜无月不触发。
+window.pondTap=(x,y)=>{
+  if(clockAdjusting)return;
+  if(!scene)return;
+  if(!androidHost)return feedAt(x,y);
+  if(typeof scene.moonHit==='function'&&scene.moonHit(x,y)){const ms=scene.scoopMoon();if(ms)sound.tap();return;}
+  const action=pondTapAction(interact,simulation.food.length,androidHost);
+  if(action==='feed'){feedMode=true;feedAt(x,y);}
+  else if(action==='disturb'){disturbAt(x,y);}
+  else if(action==='petal'){petalAt(x,y);}
+  else{scene.startle(x,y);scene.drop(x,y,9*scene.scale,.9);simulation.scare(x,y,170*scene.scale);sound.tap();}
+};
 // Wallpaper Engine web wallpaper lifecycle and editable properties.
 window.wallpaperPropertyListener={applyGeneralProperties(properties){if(properties.fps)hostFps=clamp(Number(properties.fps)||60,1,144);},applyUserProperties(properties){if(properties.weather&&['sunny','cloudy','rain','snow'].includes(properties.weather.value)){settings.followNow=false;settings.autoWeather=false;settings.weather=properties.weather.value;weatherRequest++;}if(properties.speed)settings.speed=clamp(Number(properties.speed.value)||1,.3,2);if(properties.showui)setZen(!properties.showui.value);for(const [p,k] of [['water','water'],['weathersound','weatherSound']])if(properties[p])settings[k]=!!properties[p].value;if(properties.rainamount)settings.rainAmount=clamp(Number(properties.rainamount.value)||0,0,1);if(properties.snowamount)settings.snowAmount=clamp(Number(properties.snowamount.value)||0,0,1);if(properties.watertype&&PondAudio.WATERS.includes(properties.watertype.value))settings.waterType=properties.watertype.value;if(properties.music&&PondAudio.MUSIC.includes(properties.music.value))settings.music=properties.music.value;if(properties.noise&&PondAudio.NOISE_TYPES.includes(properties.noise.value))settings.noiseType=properties.noise.value;if(properties.volume)settings.volume=clamp(Number(properties.volume.value)||0,0,1);applyWeather();if(properties.sound&&!!properties.sound.value!==sound.active)toggleSound();},setPaused:setPausedState};

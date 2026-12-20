@@ -120,8 +120,25 @@
       return true;
     }
     // A tap without food startles nearby fish into a short dash away from it.
-    scare(x,y,radius=170) {
-      for(const f of this.allFish){wake(f,this.random);const dx=f.x*this.width-x,dy=f.y*this.height-y,d=Math.hypot(dx,dy);if(d<radius){f.flee=.45+(1-d/radius)*.7;f.fleeAngle=Math.atan2(dy,dx)+(this.random()-.5)*.9;f.beating=true;f.v=Math.max(f.v,BODY.length*f.size*this.scale*.8);f.depthGoal=Math.min(.95,f.depth+.35);}}
+    // strength 可选（1.3.6 位置撩拨）：默认 1 与旧行为完全一致；>1 时涟漪更明显、惊散更强，但仍在半径内逐级衰减。
+    scare(x,y,radius=170,strength=1) {
+      const amp=clamp(Number.isFinite(strength)?strength:1,0,1.4);
+      for(const f of this.allFish){wake(f,this.random);const dx=f.x*this.width-x,dy=f.y*this.height-y,d=Math.hypot(dx,dy);if(d<radius){const k=1-d/radius;f.flee=Math.max(f.flee,(.45+k*.7)*amp);f.fleeAngle=Math.atan2(dy,dx)+(this.random()-.5)*.9;f.beating=true;f.v=Math.max(f.v,BODY.length*f.size*this.scale*.8*amp);f.depthGoal=Math.min(.95,f.depth+.35*Math.min(1,amp));}}
+    }
+    // 1.3.6 落花：落点附近的鱼轻微靠近/转头，随后自行恢复游动；不改任何存档数值或计数。
+    curious(x,y,radius=120,limit=4) {
+      const w=this.width,h=this.height,cand=[];
+      for(const f of this.allFish){if(f.flee>0)continue;const dx=f.x*w-x,dy=f.y*h-y,d=Math.hypot(dx,dy);if(d<radius)cand.push([d,f]);}
+      cand.sort((a,b)=>a[0]-b[0]);
+      let n=0;
+      for(const [d,f] of cand.slice(0,limit)){
+        const a=Math.atan2(y-f.y*h,x-f.x*w)+(this.random()-.5)*.7;
+        const step=Math.min(Math.max(18,d*.45),52);
+        const tx=clamp(f.x*w+Math.cos(a)*step,w*.06,w*.94),ty=clamp(f.y*h+Math.sin(a)*step,h*.06,h*.94);
+        f.goal={x:tx/w,y:ty/h};f.goalTime=1.6+this.random()*1.8;f.rest=0;f.depthGoal=Math.min((f.depthGoal ?? .4),.26);
+        n++;
+      }
+      return n;
     }
     pickGoal(f) {
       const r=this.random,w=this.width,h=this.height,m=.15,span=Math.min(w,h);let best=null,score=-Infinity;
@@ -209,18 +226,29 @@
     const isFry=!!f.fry&&fedDates.length<GROW_DAYS;
     return {...defaults,id:typeof f.id==='string'?f.id.slice(0,80):defaults.id,name:f.name.trim().slice(0,12)||defaults.name,palette:Number.isInteger(f.palette)?clamp(f.palette,0,PALETTES.length-1):0,size:isFry?Math.max(MIN_FRY_SIZE,frySize(adultSize,fedDates.length)):adultSize,seed:Number.isFinite(f.seed)?f.seed:defaults.seed,eaten:clamp(Math.floor(Number(f.eaten)||0),0,9999999),adultSize,fry:isFry,fedDates,marks:cleanMarks(f.marks)};
   }
-  // 互动方式归一：只认 'watch'，其余（缺省/旧存档/非法值）一律 'feed'。
-function normalizeInteract(v){return v==='watch'?'watch':'feed';}
+  // 互动方式归一（安卓三态 1.3.3）：'feed' 投喂 / 'disturb' 撩拨 / 'petal' 落花；
+  // 旧存档 'watch'（观鱼）迁移为撩拨；缺省或任何非法值一律回落 'feed'。
+function normalizeInteract(v){return v==='disturb'||v==='petal'?v:(v==='watch'?'disturb':'feed');}
+  // 桌面/网页技能状态归一（1.3.8）：skill=feed|disturb|petal，toggle 记录切换按钮对应的投喂/撩拨态；
+  // 非法或旧存档缺省一律回到投喂；petal 保留 toggle 作为取消后恢复的模式。
+  function normalizeDesktopSkill(skill,toggle){
+    const base=toggle==='disturb'?'disturb':'feed';
+    if(skill==='petal')return {desktopSkill:'petal',toggleSkill:base};
+    if(skill==='feed'||skill==='disturb')return {desktopSkill:skill,toggleSkill:skill};
+    return {desktopSkill:base,toggleSkill:base};
+  }
 function sanitizeSave(data) {
     if(!data||!Array.isArray(data.fish)||!data.fish.length) return null;
     const fish=data.fish.slice(0,POND_CAP).filter(f=>f&&typeof f.name==='string').map(cleanFish);
     if(!fish.length) return null;
     const queue=Array.isArray(data.queue)?data.queue.slice(0,QUEUE_CAP).filter(q=>q&&typeof q.name==='string').map(q=>({name:q.name.trim().slice(0,12)||'锦鲤',palette:Number.isInteger(q.palette)?clamp(q.palette,0,PALETTES.length-1):0,adultSize:clamp(Number(q.adultSize)||Number(q.size)||.9,.45,1.5),seed:Number.isFinite(q.seed)?q.seed:0,marks:cleanMarks(q.marks)})):[];
-    // 互动方式（仅安卓 1.3.1 第十轮）：'feed' 投喂（默认）| 'watch' 观鱼；旧存档缺省或任何非法值一律回落 feed。
+    // 互动方式（仅安卓 1.3.3 三态）：'feed' 投喂（默认）| 'disturb' 撩拨 | 'petal' 落花；旧 watch 迁移为撩拨，缺省/非法值回落 feed。
     const interact=normalizeInteract(data.interact);
-    return {fish,queue,settings:data.settings&&typeof data.settings==='object'?data.settings:{},daily:data.daily,interact};
+    // 桌面/网页跨窗口技能（1.3.8）：随存档持久化并在窗口间同步；旧存档缺省回到投喂。
+    const {desktopSkill,toggleSkill}=normalizeDesktopSkill(data.desktopSkill,data.toggleSkill);
+    return {fish,queue,settings:data.settings&&typeof data.settings==='object'?data.settings:{},daily:data.daily,interact,desktopSkill,toggleSkill};
   }
-  const api={PALETTES,SILVER_CARP,fishPalette,createSilverCarpShoal,BODY,randomSeed,weatherFromCode,clamp,wrap,createFish,POND_CAP,QUEUE_CAP,GROW_DAYS,FRY_SCALE,MIN_FRY_SIZE,NIGHT_SLOW,localDayKey,frySize,growthStage,growOnFeed,createFry,queueDrain,updateSpine,fishPose,PondSimulation,normalizeInteract,sanitizeSave};
+  const api={PALETTES,SILVER_CARP,fishPalette,createSilverCarpShoal,BODY,randomSeed,weatherFromCode,clamp,wrap,createFish,POND_CAP,QUEUE_CAP,GROW_DAYS,FRY_SCALE,MIN_FRY_SIZE,NIGHT_SLOW,localDayKey,frySize,growthStage,growOnFeed,createFry,queueDrain,updateSpine,fishPose,PondSimulation,normalizeInteract,normalizeDesktopSkill,sanitizeSave};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.PondCore=api;
 })(typeof window!=='undefined'?window:globalThis);

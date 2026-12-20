@@ -95,7 +95,7 @@ namespace SkyPond
             Bounds = screen.Bounds;
             BackColor = PondPage.Backdrop;
             AutoScaleMode = AutoScaleMode.None; // sizes are the screen's real pixels, never rescaled
-            Text = "半亩方塘 Wallpaper";
+            Text = AppInfo.Title + " Wallpaper";
         }
 
         /// <summary>Last pause state sent to the page, so it is only told when that changes.</summary>
@@ -151,7 +151,7 @@ namespace SkyPond
 
         public InteractiveForm()
         {
-            Text = "半亩方塘";
+            Text = AppInfo.Title;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             BackColor = PondPage.Backdrop;
             StartPosition = FormStartPosition.CenterScreen;

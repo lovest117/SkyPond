@@ -78,11 +78,22 @@
 
   class Turtle {
     constructor(variant, rnd) {
-      Object.assign(this, { variant, rnd, x: .25 + rnd() * .5, y: .3 + rnd() * .45, angle: rnd() * TAU, v: 0, turn: 0, stroke: rnd() * TAU, depth: .5, depthGoal: .5, goal: null, goalTime: 0, rest: 2 + rnd() * 4, breath: 20 + rnd() * 30, surfaced: 0, look: 0, lookGoal: 0, neck: 1, size: 1.08 + rnd() * .14, bubble: 0 });
+      Object.assign(this, { variant, rnd, x: .25 + rnd() * .5, y: .3 + rnd() * .45, angle: rnd() * TAU, v: 0, turn: 0, stroke: rnd() * TAU, depth: .5, depthGoal: .5, goal: null, goalTime: 0, rest: 2 + rnd() * 4, breath: 20 + rnd() * 30, surfaced: 0, look: 0, lookGoal: 0, neck: 1, size: 1.08 + rnd() * .14, bubble: 0, hide: 0 });
+    }
+    // 1.3.6 位置撩拨：缩头、短暂下潜并朝远离触点的方向加速游开；稍后 hide 归零自然恢复。
+    startle(x, y, radius, w, h, scale) {
+      const dx = this.x * w - x, dy = this.y * h - y, d = Math.hypot(dx, dy);
+      if (d > radius) return false;
+      const a = d > 1 ? Math.atan2(dy, dx) : this.angle, run = 120 * scale;
+      this.goal = [clamp((this.x * w + Math.cos(a) * run) / w, .1, .9), clamp((this.y * h + Math.sin(a) * run) / h, .12, .88)];
+      this.goalTime = 3.4; this.hide = .9; this.surfaced = 0; this.depthGoal = .86; this.rest = 0; this.neck = Math.min(this.neck, .55);
+      this.v = Math.max(this.v, 58 * scale);
+      return true;
     }
     update(dt, w, h, scale, scene) {
       const r = this.rnd, s = scale * this.size, L = 60 * s;
       let x = this.x * w, y = this.y * h;
+      this.hide = Math.max(0, this.hide - dt);
       this.breath -= dt;
       if (this.breath <= 0 && this.surfaced <= 0) {
         this.depthGoal = 0;
@@ -115,7 +126,7 @@
       this.depth += (this.depthGoal - this.depth) * Math.min(1, dt * .45);
       if (r() < dt * .25) this.lookGoal = (r() - .5) * (resting ? 1.1 : .5);
       this.look += (this.lookGoal - this.look) * Math.min(1, dt * 1.5);
-      this.neck += ((this.surfaced > 0 ? 1.25 : resting ? .75 : 1) - this.neck) * Math.min(1, dt * 1.5);
+      this.neck += ((this.hide > 0 ? .16 : this.surfaced > 0 ? 1.25 : resting ? .75 : 1) - this.neck) * Math.min(1, dt * (this.hide > 0 ? 9 : 1.5));
     }
     headPos(w, h, scale) { const s = scale * this.size, d = (20 + 10 * this.neck) * s; return [this.x * w + Math.cos(this.angle) * d, this.y * h + Math.sin(this.angle) * d]; }
     draw(R, w, h, scale, look) {
@@ -149,6 +160,17 @@
       if (spots.length && r() < .45) { const s = spots[Math.floor(r() * spots.length)]; this.target = { x: s[0] + (r() - .5) * 8, y: s[1] + (r() - .5) * 8, land: true }; }
       else this.target = { x: w * (.12 + r() * .76), y: h * (.14 + r() * .72), land: false };
       this.timer = 6 + r() * 8;
+    }
+    // 1.3.6 位置撩拨：从叶/花上惊起飞离，绕开一段后按原逻辑重新寻找落脚点（缓慢落回）。
+    startle(x, y, radius, w, h, scale) {
+      const dx = this.x - x, dy = this.y - y, d = Math.hypot(dx, dy);
+      if (d > radius) return false;
+      const a = d > 1 ? Math.atan2(dy, dx) : this.rnd() * TAU, dist = (85 + this.rnd() * 70) * scale;
+      this.state = 'fly';
+      this.target = { x: clamp(this.x + Math.cos(a) * dist, 12, w - 12), y: clamp(this.y + Math.sin(a) * dist - 24 * scale, 12, h * .82), land: false };
+      this.timer = 4.5 + this.rnd() * 3;
+      this.alt = Math.max(this.alt, .32); this.vy -= 26 * scale;
+      return true;
     }
     update(dt, w, h, scale, spots, time) {
       const r = this.rnd;
@@ -202,6 +224,16 @@
       if (roll < .22 && perches.length) { const p = perches[Math.floor(r() * perches.length)]; this.state = 'perch'; this.target = { x: p[0], y: p[1] }; this.timer = 4 + r() * 9; }
       else if (roll < .45) { const d = (50 + r() * 130) * scale; this.state = 'dip'; this.touched = false; this.target = { x: clamp(this.x + Math.cos(a) * d, w * .15, w * .85), y: clamp(this.y + Math.sin(a) * d, h * .15, h * .85) }; }
       else { const d = (120 + r() * 260) * scale; this.state = 'dart'; this.target = { x: clamp(this.x + Math.cos(a) * d, w * .08, w * .92), y: clamp(this.y + Math.sin(a) * d, h * .1, h * .9) }; }
+    }
+    // 1.3.6 位置撩拨：从荷尖/花苞振翅飞起绕开，之后仍按既有节奏落回荷尖或水面。
+    startle(x, y, radius, w, h, scale) {
+      const dx = this.x - x, dy = this.y - y, d = Math.hypot(dx, dy);
+      if (d > radius) return false;
+      const a = d > 1 ? Math.atan2(dy, dx) : this.rnd() * TAU, dist = (80 + this.rnd() * 80) * scale;
+      this.state = 'dart'; this.touched = false;
+      this.target = { x: clamp(this.x + Math.cos(a) * dist, w * .08, w * .92), y: clamp(this.y + Math.sin(a) * dist, h * .1, h * .88) };
+      this.timer = 2.6 + this.rnd() * 1.8; this.alt = Math.max(this.alt, .35);
+      return true;
     }
     update(dt, w, h, scale, scene, perches, time) {
       const r = this.rnd;
@@ -258,13 +290,13 @@
     startle(x, y, radius) {
       if (this.state === 'hidden' || this.state === 'dive' || Math.hypot(this.x - x, this.y - y) > radius) return;
       // Run for the edge of its patch that faces away from the disturbance, then dive.
-      const a = Math.atan2(this.y - y, this.x - x); this.state = 'flee'; this.target = [Math.cos(a) * 1.05, Math.sin(a) * 1.05]; this.timer = 2;
+      const a = Math.atan2(this.y - y, this.x - x); this.state = 'flee'; this.target = [Math.cos(a) * 1.05, Math.sin(a) * 1.05]; this.timer = 2; this.hideAfter = 3.6 + this.rnd() * 2.4;
     }
     update(dt, R, scale, homes, allowed, scene, taken) {
       const r = this.rnd;
       if (!allowed && this.state !== 'hidden' && this.state !== 'dive') { this.state = 'flee'; this.target = [this.u * 1.6 + .01, this.v * 1.6]; this.timer = 2; }
       if (this.state === 'hidden') { this.timer -= dt; if (this.timer <= 0 && allowed && homes.length) this.emerge(R, homes, taken); return; }
-      if (this.state === 'dive') { this.alpha -= dt * 1.6; if (this.alpha <= 0) { this.state = 'hidden'; this.timer = 12 + r() * 25; } return; }
+      if (this.state === 'dive') { this.alpha -= dt * 1.6; if (this.alpha <= 0) { this.state = 'hidden'; this.timer = this.hideAfter || (12 + r() * 25); this.hideAfter = 0; } return; }
       this.alpha = Math.min(1, this.alpha + dt * 1.2);
       const [, , rx, ry] = CRAB_HOMES[this.home], k = Math.hypot(...R.imageToScreen(1, 0).map((c, i) => c - R.imageToScreen(0, 0)[i]));
       if (this.state === 'idle') {
@@ -330,6 +362,13 @@
       // Each also carries a small spring (angle ja, offset ox/oy) that raindrops knock and that settles back.
       this.floaters = FLOATERS.map(f => ({ f, p: [rnd() * TAU, rnd() * TAU, rnd() * TAU, rnd() * TAU], sp: .8 + rnd() * .4, seed: rnd(), ja: 0, jv: 0, ox: 0, oy: 0, vx: 0, vy: 0, dx: 0, dy: 0 })).sort((a, b) => rank(a.f) - rank(b.f) || b.f[2] - a.f[2]);
       this.petals = []; this.flies = []; this.rain = []; this.snow = []; this.splashes = []; this.wakes = new Map();
+      // 1.3.6 互动：落花（1.3.8 更名并改为俯视原位呈现）、水中捞月、延迟涟漪与位置撩拨记录（全部为一次性/有上限的瞬时状态，不写入存档）。
+      this.sprinkle = []; this.sprinkleMax = 24; this.lastSprinkle = null;
+      this.petalRippleMax = 36; this.petalRipples = []; this.petalImpacts = []; this.lastPetalImpact = null;
+      // 安卓降载预算（app.js 按宿主置位）：落花片数/并发总数/水纹上限/生命周期低于桌面；桌面默认值不变。
+      this.androidBudget = false;
+      this.moonScoop = null; this.moonScoops = 0; this.kindChecked = false;
+      this.pendingDrops = []; this.pendingReactions = []; this.disturbLog = []; this.lastDisturb = null; this.night = false;
       // Lightning in a downpour; each flash asks the app for the thunder that follows it.
       this.bolts = []; this.nextBolt = 15; this.events = []; this.calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
       this.wetCover = 0;
@@ -341,6 +380,183 @@
     // Something disturbed the water at (x, y): crabs close by bolt for it and dive.
     startle(x, y) { for (const c of this.crabs) c.startle(x, y, 130 * this.scale); }
     drop(x, y, r, s) { this.R.drop(x, y, r, s); for (const p of this.petals) { const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy); if (d < r * 8 && d > 0) { p.vx += dx / d * s * 40; p.vy += dy / d * s * 40; } } }
+    // 1.3.6 互动：延迟涟漪队列（上限 36），落花、水中捞月与位置撩拨共用。
+    dropLater(x, y, r, s, delay) {
+      if (this.pendingDrops.length >= 36) return;
+      this.pendingDrops.push({ x, y, r, s, delay: Math.max(0, delay) });
+    }
+    nudgeFloater(fl, dir, k) {
+      const gain = clamp(k, 0, 1), amp = .65 + .8 * gain, sgn = dir >= 0 ? 1 : -1;
+      fl.jv = clamp(fl.jv * .72 + sgn * amp, -1.9, 1.9);
+      fl.vx = clamp(fl.vx * .72 + sgn * 30 * amp, -42, 42);
+      fl.vy = clamp(fl.vy * .72 + 10 * amp, -34, 34);
+    }
+    // 落花（1.3.8）：俯视池塘逻辑，选中技能后按点击坐标 (px,py) 在点击点附近的原位直接呈现 3–6 片花瓣，
+    // 小范围散开、轻微旋转与缩放淡入（不从屏幕顶部纵向飘落），随即贴水面轻漂并淡出；上限 24 片，6–10 秒自然沉散。
+    sprinklePetals(px, py, count) {
+      if (!this.w) return { count: 0, total: 0, capped: false };
+      const rnd = this.rnd, sc = this.scale, w = this.w, h = this.h;
+      // 安卓预算：默认 3–4 片、并发上限 12、水纹上限 18、生命周期 4.6–7.2 秒；桌面保持 3–6 片 / 24 / 36 / 6.4–9.8 秒。
+      const budget = !!this.androidBudget;
+      const max = budget ? 12 : (this.sprinkleMax || 24);
+      const rippleMax = budget ? 18 : this.petalRippleMax;
+      let want = count == null ? (budget ? 3 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 4)) : Math.round(clamp(count, 1, 8));
+      want = Math.min(want, Math.max(0, max - this.sprinkle.length));
+      if (want <= 0) { this.lastSprinkle = { count: 0, total: this.sprinkle.length, capped: true, x: px, y: py }; return this.lastSprinkle; }
+      const clicked = px != null && py != null;
+      const cx = clicked ? clamp(px, w * .04, w * .96) : w * (.38 + rnd() * .24);
+      const cy = clicked ? clamp(py, h * .06, h * .9) : h * (.4 + rnd() * .2);
+      const spreadX = clicked ? 104 * sc : w * .2, spreadY = clicked ? 68 * sc : h * .16;
+      for (let i = 0; i < want; i++) {
+        const tx = clamp(cx + (rnd() - .5) * spreadX, 12, w - 12);
+        const ty = clamp(cy + (rnd() - .5) * spreadY, 18, h - 36);
+        // 俯视原位：出生点就在落点附近（±8px 轻微散开），绝不从画布顶部落下。
+        const ox = (rnd() - .5) * 16 * sc, oy = (rnd() - .5) * 12 * sc;
+        const rot0 = rnd() * TAU;
+        this.sprinkle.push({
+          x: clamp(tx + ox, 12, w - 12), y: clamp(ty + oy, 18, h - 36),
+          tx, ty, ox, oy, phase: rnd() * TAU,
+          rot: rot0, rot0, restRot: rot0 + (rnd() - .5) * .5, spin: (rnd() - .5) * 1.5,
+          size: .72 + rnd() * .36, tone: rnd() < .62 ? 0 : 1,
+          age: 0, delay: rnd() * .22, appear: .48 + rnd() * .3, fall: 1, state: 'appear', water: 0,
+          impact: 0, impactDur: .42 + rnd() * .12,
+          life: budget ? 4.6 + rnd() * 2.6 : 6.4 + rnd() * 3.4
+        });
+      }
+      this.lastSprinkle = { count: want, total: this.sprinkle.length, capped: this.sprinkle.length >= max, x: cx, y: cy, clicked, rippleMax };
+      return this.lastSprinkle;
+    }
+    // 水中捞月（仅夜间且有月亮/月影时）：在池中月影处荡开几圈柔和涟漪，银光碎芒随水波晃动后慢慢复原；不新增常驻对象。
+    scoopMoon() {
+      if (!this.night || this.moonOn === false || !this.w || !this.moonAt) return null;
+      const sc = this.scale, [mx, my] = this.moonAt;
+      const rapid = !!(this.moonScoop && this.moonScoop.age < .45);
+      this.drop(mx, my, 21 * sc, .82);
+      const defs = [[.13, 20, .6, 0, 0], [.27, 27, .52, -9, 4], [.44, 34, .45, 8, -4], [.66, 43, .37, -6, 5], [.94, 53, .29, 5, -3], [1.28, 64, .21, -3, 2], [1.66, 76, .13, 0, 0]];
+      this.moonScoop = {
+        age: 0, life: 5.6, x: mx, y: my, seed: Math.floor(this.rnd() * 1e6), rapid,
+        rings: defs.map(([t, r, s, ox, oy]) => ({ t, r: r * sc, s, x: mx + ox * sc, y: my + oy * sc, done: false }))
+      };
+      this.moonScoops = (this.moonScoops || 0) + 1;
+      return this.moonScoop;
+    }
+    // 月亮/月影触控热区：仅夜间且有月（moonOn）时命中；星夜（moonPhase=none）/白天无月一律 false。
+    // 半径比可见月轮略大方便手指触控；安卓预算档热区略放宽，桌面保持收紧；热区不覆盖大片水面。
+    moonHit(x, y) {
+      if (!this.night || this.moonOn === false || !this.w || !this.moonAt) return false;
+      const sc = this.scale;
+      const r = this.androidBudget ? Math.max(56, 76 * sc) : Math.max(40, 62 * sc);
+      return Math.hypot(x - this.moonAt[0], y - this.moonAt[1]) <= r;
+    }
+    // 位置感应撩拨（桌面/网页 1.3.7，原「撩拨」更名）：按触点命中鱼群/荷叶荷花/乌龟/螃蟹/飞虫/空水面，半径内逐级衰减，多次快点有上限。
+    // 夜间且有月亮时，点在月影宽容范围内直接触发「水中捞月」；白天/星夜（无月）不触发，只走普通撩拨/涟漪兜底。
+    disturbAt(x, y) {
+      if (!this.w) return { hits: ['water'], fallback: true };
+      const sc = this.scale;
+      if (this.moonHit(x, y)) {
+        const ms = this.scoopMoon();
+        if (ms) {
+          const rec = { t: this.time, x, y, hits: ['moon'], fish: 0, leaf: 0, rapid: !!ms.rapid, fallback: false, moon: true, moonAt: [...this.moonAt], propagation: [] };
+          this.lastDisturb = rec; this.disturbLog.push(rec); if (this.disturbLog.length > 12) this.disturbLog.splice(0, this.disturbLog.length - 12);
+          return rec;
+        }
+      }
+      const w = this.w, h = this.h, now = this.time;
+      const rapid = this._disturbAt != null && now - this._disturbAt < .22;
+      this._disturbAt = now;
+      const gain = rapid ? .55 : 1;
+      const hitSet = new Set();
+      let leafDirect = 0, leafMax = 0, nearestLeaf = null;
+      const summary = { t: +now.toFixed(2), x: +x.toFixed(1), y: +y.toFixed(1), hits: [], fish: 0, leaf: 0, rapid, fallback: false, propagation: [] };
+      // 1.3.8 观感：撩拨反应按 触点涟漪 → 荷叶/水珠 → 鱼群 → 乌龟/螃蟹 → 飞虫 错开约 0.1–0.4 秒传开，不全体同时猛动。
+      const later = (kind, delay, run) => {
+        const planned = +Math.max(0, Math.min(.4, delay)).toFixed(2);
+        if (this.pendingReactions.length >= 36) this.pendingReactions.splice(0, this.pendingReactions.length - 35);
+        this.pendingReactions.push({ kind, delay: planned, planned, summary, run, done: false });
+      };
+      // 触点涟漪立即出现，两层延迟扩散（队列有上限）。
+      this.drop(x, y, 20 * sc * (rapid ? .8 : 1), .95 * gain);
+      this.dropLater(x, y, 13 * sc, .5 * gain, .12);
+      this.dropLater(x, y, 8 * sc, .32 * gain, .25);
+      // 第一层：荷叶/荷花直接命中与邻近轻晃（回弹阻尼），水珠/水纹略滞后溅起。
+      for (const fl of this.floaters) {
+        const d = Math.hypot(fl.sx - x, fl.sy - y);
+        const R = Math.max(44 * sc, fl.r * .92 + 38 * sc);
+        if (d >= R) continue;
+        const k = Math.pow(1 - d / R, 1.35);
+        if (k < .04) continue;
+        const dk = .10 + .04 * clamp(d / R, 0, 1);
+        if (fl.f[3] === 'r') { if (d < Math.max(20 * sc, fl.r * .8)) later('leaf', dk, () => this.drop(fl.sx, fl.sy, 4 * sc, .18 * gain)); continue; }
+        const direct = d <= Math.max(26 * sc, fl.r * .78);
+        later('leaf', dk, () => this.nudgeFloater(fl, fl.sx >= x ? 1 : -1, (direct ? 1 : .42) * k * gain));
+        if (direct) { leafDirect++; if (k >= leafMax) { leafMax = k; nearestLeaf = fl; } }
+      }
+      if (leafDirect) {
+        hitSet.add('leaf');
+        const lx = nearestLeaf ? nearestLeaf.sx : x, ly = nearestLeaf ? nearestLeaf.sy : y;
+        later('leaf', .10, () => {
+          this.splash(lx, ly, .78 * sc * (rapid ? .8 : 1), true);
+          this.drop(lx, ly, 8 * sc, .34 * gain);
+          this.dropLater(lx + 8 * sc, ly + 2 * sc, 4 * sc, .16, .34);
+        });
+      }
+      // 第二层：鱼群（锦鲤/青鲢）在 0.18–0.23s 后惊散，距离越近逃得越急（转向加速，不瞬移）。
+      const fr = 165 * sc;
+      let fishNear = 0, fishMin = fr;
+      for (const f of this.sim.allFish) { const d = Math.hypot(f.x * w - x, f.y * h - y); if (d < fr) { fishNear++; if (d < fishMin) fishMin = d; } }
+      if (fishNear) { hitSet.add('fish'); later('fish', .18 + .05 * clamp(fishMin / fr, 0, 1), () => this.sim.scare(x, y, fr, 1.08 * gain)); }
+      // 第三层：乌龟/螃蟹在 0.26–0.31s 后缩头下潜/钻缝躲藏；旁侧荷叶被水波轻带晃动。
+      const turtleR = 86 * sc;
+      for (const t of this.turtles) {
+        const tx = t.x * w, ty = t.y * h, d = Math.hypot(tx - x, ty - y);
+        if (d > turtleR) continue;
+        const k = 1 - d / turtleR;
+        hitSet.add('turtle');
+        later('turtle', .26 + .05 * clamp(d / turtleR, 0, 1), () => {
+          if (!t.startle(x, y, turtleR, w, h, sc)) return;
+          this.drop(t.x * w, t.y * h, (7 + 5 * k) * sc, (.32 + .22 * k) * gain);
+          this.splash(t.x * w, t.y * h, (.28 + .18 * k) * sc, false);
+          for (const fl of this.floaters) {
+            if (fl.f[3] === 'r') continue;
+            const R = fl.r + 95 * sc, ld = Math.hypot(fl.sx - t.x * w, fl.sy - t.y * h);
+            if (ld < R) this.nudgeFloater(fl, fl.sx >= t.x * w ? 1 : -1, .32 * Math.pow(1 - ld / R, 1.3) * gain);
+          }
+        });
+      }
+      const crabR = 64 * sc;
+      for (const c of this.crabs) {
+        if (c.state === 'hidden' || c.state === 'dive') continue;
+        const d = Math.hypot(c.x - x, c.y - y);
+        if (d > crabR) continue;
+        hitSet.add('crab');
+        later('turtle', .27 + .04 * clamp(d / crabR, 0, 1), () => {
+          c.startle(x, y, crabR);
+          if (c.state === 'flee') this.drop(c.x, c.y, (5 + 3 * (1 - d / crabR)) * sc, .24 * gain);
+        });
+      }
+      // 第四层：蜻蜓/蝴蝶在 0.34–0.40s 后振翅惊飞绕开，稍后回到合适落点恢复。
+      const flyR = 78 * sc;
+      for (const b of this.butterflies) {
+        const d = Math.hypot(b.x - x, b.y - y);
+        if (d > flyR) continue;
+        hitSet.add('fly');
+        later('fly', .34 + .06 * clamp(d / flyR, 0, 1), () => { if (b.startle(x, y, flyR, w, h, sc)) this.drop(b.x, b.y, 3.5 * sc, .12 * gain); });
+      }
+      for (const d of this.dragonflies) {
+        const dd = Math.hypot(d.x - x, d.y - y);
+        if (dd > flyR) continue;
+        hitSet.add('fly');
+        later('fly', .34 + .06 * clamp(dd / flyR, 0, 1), () => { if (d.startle(x, y, flyR, w, h, sc)) this.drop(d.x, d.y, 3.5 * sc, .12 * gain); });
+      }
+      // 空水面/岸边无特定生物也有主涟漪作为兜底（并保留半径内已有的轻反应）。
+      if (!hitSet.size) hitSet.add('water');
+      const hits = [...hitSet];
+      summary.hits = hits; summary.fish = fishNear; summary.leaf = leafDirect; summary.fallback = hits.length === 1 && hits[0] === 'water';
+      this.lastDisturb = summary;
+      this.disturbLog.push(summary);
+      if (this.disturbLog.length > 12) this.disturbLog.shift();
+      return summary;
+    }
     splash(x, y, s, leaf) {
       if (this.splashes.length > 260) return;
       const rnd = this.rnd, k = this.scale * s;
@@ -359,6 +575,12 @@
     layout(w, h) {
       this.w = w; this.h = h; this.scale = clamp(Math.min(w, h) / 800, .62, 1.12);
       const R = this.R, inside = ([x, y]) => x > 20 && x < w - 20 && y > 20 && y < h - 20;
+      // 1.3.6 位置撩拨：缓存每片荷叶/花在屏幕上的位置与半径，点击时按实际距离做命中与衰减。
+      const [fx0, fy0] = R.imageToScreen(0, 0), [fx1, fy1] = R.imageToScreen(1, 0), fk = Math.hypot(fx1 - fx0, fy1 - fy0);
+      for (const fl of this.floaters) {
+        const [sx, sy] = R.imageToScreen(fl.f[0], fl.f[1]);
+        fl.sx = sx; fl.sy = sy; fl.r = Math.max(fl.f[2], fl.f[4] || fl.f[2]) * fk;
+      }
       this.spots = FLOATERS.filter(f => f[3] !== 'r' && f[2] > 25).map(([x, y]) => R.imageToScreen(x, y)).filter(inside);
       this.buds = FLOATERS.filter(f => f[3] === 'b').map(([x, y, rx, k, ry = rx, rot = 0]) => R.imageToScreen(x - Math.sin(rot) * ry * .7, y - Math.cos(rot) * ry * .7)).filter(inside);
       for (const d of this.dragonflies) { d.x = -1; d.state = 'hover'; d.timer = 1; }
@@ -402,6 +624,78 @@
       this.wetCover = settings.weather === 'rain' ? Math.min(1, (this.wetCover || 0) + dt * (.04 + .1 * rainK)) : Math.max(0, (this.wetCover || 0) - dt * .02);
       this.look.wetCover = this.wetCover;
       const { w, h, scale, rnd } = this, weather = settings.weather, night = settings.night;
+      this.night = !!night;
+      // 1.3.7：切昼夜、四时、天气或星夜/无月时，捞月与一次性互动瞬态状态干净重置。
+      const lookSig = [!!night, weather, settings.moonPhase || '', settings.dayPhase || '', settings.background || ''].join('|');
+      if (this._lookSig !== undefined && this._lookSig !== lookSig) {
+        this.moonScoop = null; this.pendingDrops.length = 0; this.pendingReactions.length = 0; this.sprinkle.length = 0; this.splashes.length = 0;
+        this.petalRipples.length = 0; this.petalImpacts.length = 0; this.lastPetalImpact = null;
+      }
+      this._lookSig = lookSig;
+      // 1.3.6/1.3.7/1.3.8：延迟涟漪、水中捞月与落花（全部有上限、一次生命周期后自动清空）。
+      if (this.pendingDrops.length) {
+        for (const d of this.pendingDrops) d.delay -= dt;
+        for (const d of this.pendingDrops) if (d.delay <= 0) this.drop(d.x, d.y, d.r, d.s);
+        this.pendingDrops = this.pendingDrops.filter(d => d.delay > 0);
+      }
+      // 1.3.8 观感：撩拨反应按 触点涟漪 → 荷叶/水珠 → 鱼群 → 乌龟/螃蟹 → 飞虫 错开 0.1–0.4s 层层传开。
+      if (this.pendingReactions.length) {
+        for (const q of this.pendingReactions) {
+          if (q.done) continue;
+          q.delay -= dt;
+          if (q.delay <= 0) { q.done = true; q.run(); q.summary.propagation.push({ kind: q.kind, delay: q.planned, at: +this.time.toFixed(2) }); }
+        }
+        this.pendingReactions = this.pendingReactions.filter(q => !q.done);
+      }
+      if (!night || !this.moonOn) this.moonScoop = null;
+      if (this.moonScoop) {
+        const ms = this.moonScoop; ms.age += dt;
+        for (const r of ms.rings) if (!r.done && ms.age >= r.t) { r.done = true; this.drop(r.x, r.y, r.r, r.s); }
+        if (ms.age >= ms.life) this.moonScoop = null;
+      }
+      if (this.sprinkle.length) {
+        for (const p of this.sprinkle) {
+          if (p.delay > 0) { p.delay -= dt; continue; }
+          p.age += dt;
+          if (p.state === 'appear') {
+            // 俯视原位落下：只在落点附近极短距离下落、轻微旋转并渐显，绝不从屏幕上边缘横飞/长距离坠落。
+            const k = clamp(p.age / p.appear, 0, 1), e = 1 - Math.pow(1 - k, 3);
+            p.fall = 1 - e;
+            p.x = clamp(p.tx + p.ox * (1 - e), 12, w - 12);
+            p.y = clamp(p.ty + p.oy * (1 - e) - 4 * scale * p.fall, 18, h - 36);
+            p.rot = p.rot0 + (p.restRot - p.rot0) * e + p.spin * p.appear * .14 * Math.sin(Math.PI * k);
+            if (k >= 1) {
+              p.x = p.tx; p.y = p.ty; p.rot = p.restRot; p.fall = 0;
+              p.state = 'impact'; p.impact = 0; p.water = 0;
+              // 首片触水：每片花瓣只在各自落点起一圈小而柔的椭圆水纹，短时局部消散，不做礼花式大溅水。
+              const rippleMax = this.androidBudget ? 18 : this.petalRippleMax;
+              if (this.petalRipples.length >= rippleMax) this.petalRipples.shift();
+              const ring = { x: p.x, y: p.y, age: 0, life: .62 + this.rnd() * .16, r0: 2.6 * scale, r1: (11 + this.rnd() * 4) * scale, squash: .64 + this.rnd() * .06, alpha: .52 + this.rnd() * .1 };
+              this.petalRipples.push(ring);
+              const rec = { t: +this.time.toFixed(2), x: +p.x.toFixed(1), y: +p.y.toFixed(1), ripples: this.petalRipples.length };
+              this.petalImpacts.push(rec); this.lastPetalImpact = rec;
+              if (this.petalImpacts.length > 48) this.petalImpacts.splice(0, this.petalImpacts.length - 48);
+              if (this.sim.curious) this.sim.curious(p.x, p.y, (this.androidBudget ? 80 : 120) * scale);
+            }
+          } else if (p.state === 'impact') {
+            // 触水瞬间：停在水面轻微下沉—回弹并颤动一下，随后过渡到稳定贴水轻漂。
+            p.impact += dt;
+            if (p.impact >= p.impactDur) { p.state = 'water'; p.water = 0; p.impact = p.impactDur; }
+          } else {
+            // 贴在水面：在落点原位随微波轻漂，不横跨屏幕飞行；末段自然渐暗/轻沉再回收。
+            p.water += dt;
+            const drift = Math.min(1, p.water * .4) * scale;
+            p.x = clamp(p.tx + Math.sin(this.time * .55 + p.phase) * 6 * drift, 12, w - 12);
+            p.y = clamp(p.ty + Math.cos(this.time * .44 + p.phase * 1.7) * 3.5 * drift, 18, h - 36);
+            p.rot = p.restRot + Math.sin(this.time * .42 + p.phase) * .16;
+          }
+        }
+        this.sprinkle = this.sprinkle.filter(p => p.state !== 'water' || p.water < p.life);
+      }
+      if (this.petalRipples.length) {
+        for (const r of this.petalRipples) r.age += dt;
+        this.petalRipples = this.petalRipples.filter(r => r.age < r.life);
+      }
       if (settings.turtles) for (const t of this.turtles) t.update(dt, w, h, scale, this);
       // Crabs come out in any weather but snow.
       const crabsOut = settings.crabs !== false && weather !== 'snow';
@@ -540,7 +834,50 @@
         R.sprite('shadow', R.sprites.petal, p.x + look.shadowDir[0] * 14 * scale, p.y + look.shadowDir[1] * 14 * scale, p.a, s, s, [0, 0, 0, .35 * fade]);
         R.sprite('surface', R.sprites.petal, p.x, p.y, p.a, s, s, [look.bright * look.tint[0], look.bright * look.tint[1], look.bright * look.tint[2], fade]);
       }
+      // 1.3.8 落花：俯视原位落下 → 触水一圈小椭圆水纹/水凹高光 + 轻微下沉回弹 → 贴水阴影/倒影轻漂 → 末段渐暗轻沉淡出。
       const lit = [look.bright * look.tint[0], look.bright * look.tint[1], look.bright * look.tint[2]];
+      for (const r of this.petalRipples) {
+        const t = clamp(r.age / r.life, 0, 1), grow = 1 - Math.pow(1 - t, 2.2), rad = r.r0 + (r.r1 - r.r0) * grow;
+        const fade = Math.pow(1 - t, 1.45), a = fade * r.alpha;
+        // 很浅的水凹暗影 + 各自落点的一圈椭圆细水纹 + 触水初段一抹轻高光/水珠感；不扩散成触点大涟漪。
+        R.sprite('shadow', R.sprites.dot, r.x, r.y + 1 * scale, 0, rad * .95, rad * r.squash * .9, [.02, .08, .06, .1 * fade]);
+        R.sprite('surface', R.sprites.ring, r.x, r.y, 0, rad, rad * r.squash, [lit[0] * a, lit[1] * a, lit[2] * a, a]);
+        if (t < .55) {
+          const g = (1 - t / .55) * .5;
+          R.sprite('surface', R.sprites.dot, r.x + rad * .22, r.y - rad * r.squash * .24, 0, rad * .2, rad * .1, [1, .985, .93, g]);
+        }
+      }
+      for (const p of this.sprinkle) {
+        if (p.delay > 0) continue;
+        const s = scale * p.size * 1.35, tone = p.tone ? [.98, .96, .91] : [1, .76, .82];
+        const vis = .62 + .38 * Math.min(1, look.bright);
+        const col = [tone[0] * lit[0] * vis, tone[1] * lit[1] * vis, tone[2] * lit[2] * vis];
+        if (p.state === 'appear') {
+          // 下落中：俯视极短距离落下，花瓣在落点近旁略放大并渐显，影子由远及近收拢到贴水。
+          const k = clamp(p.age / p.appear, 0, 1), e = 1 - Math.pow(1 - k, 3), h = 1 - e;
+          const gs = s * (1 + .16 * h) * (.72 + .28 * e), fade = Math.min(1, k * 2.4) * .95;
+          const off = (4 + 11 * h) * scale;
+          R.sprite('shadow', R.sprites.petal, p.x + look.shadowDir[0] * off, p.y + look.shadowDir[1] * off, p.rot, gs * (.95 - .12 * h), gs * (.95 - .12 * h), [0, 0, 0, .16 * fade * (.4 + .6 * e)]);
+          R.sprite('surface', R.sprites.petal, p.x, p.y, p.rot, gs, gs, [...col, fade * (.72 + .22 * e)]);
+        } else if (p.state === 'impact') {
+          // 触水瞬间：轻微下沉再回弹、带小幅颤动，影子略分开；贴水后迅速稳定。
+          const u = clamp(p.impact / (p.impactDur || .48), 0, 1);
+          const down = Math.sin(Math.PI * Math.min(1, u / .62)), up = Math.sin(Math.PI * clamp((u - .5) / .5, 0, 1));
+          const sink = down * .11 - up * .035, wob = Math.sin(u * Math.PI * 2.5) * .075 * (1 - u);
+          const gs = s * (1 - sink), fade = .84 + .16 * Math.min(1, u * 4);
+          const off = (4 + 4 * Math.max(0, sink)) * scale;
+          R.sprite('shadow', R.sprites.petal, p.x + look.shadowDir[0] * off, p.y + look.shadowDir[1] * off, p.rot + wob, gs * .95, gs * .95, [0, 0, 0, .2 + .08 * Math.max(0, sink) * 9]);
+          // 贴水倒影：极淡的同形水中影，随下沉略偏下，稳定后收回。
+          R.sprite('surface', R.sprites.petal, p.x, p.y + (1.4 + 1.4 * Math.max(0, sink)) * scale, p.rot + wob, gs, gs, [...col.map(c => c * .55), .1 * fade]);
+          R.sprite('surface', R.sprites.petal, p.x, p.y + 2 * scale * sink, p.rot + wob, gs, gs, [...col, fade * .94]);
+        } else {
+          // 全部贴水漂：原位随微波轻漂，末段渐暗、略沉并淡出回收。
+          const end = clamp((p.life - p.water) / 2.2, 0, 1), sunk = 1 - end;
+          const fade = Math.min(1, .65 + p.water * 1.4) * end, gs = s * (1 - .1 * sunk);
+          R.sprite('shadow', R.sprites.petal, p.x + look.shadowDir[0] * 4 * scale, p.y + look.shadowDir[1] * (4 + 2 * sunk) * scale, p.rot, gs * .95, gs * .95, [0, 0, 0, .2 * fade]);
+          R.sprite('surface', R.sprites.petal, p.x, p.y + 2.6 * scale * sunk, p.rot, gs, gs, [...col, fade * .94]);
+        }
+      }
       for (const p of sim.food) {
         const fade = Math.min(1, p.life / 2), pop = 1 + Math.max(0, .25 - p.age) * 1.6, s = scale * .72 * pop * (1 + Math.sin(this.time * 2 + p.drift) * .04);
         R.sprite('shadow', R.sprites.dot, p.x + look.shadowDir[0] * 9 * scale, p.y + look.shadowDir[1] * 9 * scale, 0, s * .45, s * .45, [0, 0, 0, .5 * fade]);
@@ -563,6 +900,43 @@
         const m = f.melt > 0 ? f.melt / .6 : 1, s = (.28 + f.z * 1.25) * scale * (f.melt > 0 ? .4 + .6 * m : 1), a = Math.min(1, f.age * 2) * m * (.55 + .4 * f.z), near = f.z > .82;
         if (f.z > .4) R.sprite('airShadow', R.sprites.flake, f.x + (4 + 18 * f.z) * scale, f.y + (4 + 18 * f.z) * scale, 0, s, s, [0, 0, 0, .16 * a]);
         R.sprite('air', near ? R.sprites.dot : R.sprites.flake, f.x, f.y, 0, near ? s * 1.5 : s, near ? s * 1.5 : s, [1, 1, 1, near ? a * .7 : a]);
+      }
+      // 1.3.6/1.3.7 水中捞月：仅夜间且有月（moonOn）时在月影处叠一层克制柔光；星夜/无月不绘制月亮或月影，也不可触发捞月。
+      if (settings.night && this.moonOn && this.moonAt) {
+        const mx = this.moonAt[0], my = this.moonAt[1], sc = scale;
+        const ms = this.moonScoop;
+        let env = 0, burst = 0;
+        if (ms) {
+          const a = ms.age;
+          env = a < .35 ? a / .35 : a < 3.2 ? 1 : Math.max(0, 1 - (a - 3.2) / (ms.life - 3.2));
+          burst = Math.min(1, a / .22) * Math.exp(-Math.max(0, a - 1.25) * .55) * (a < ms.life ? 1 : 0);
+        }
+        const baseA = .055;
+        R.sprite('glow', R.sprites.dot, mx, my, 0, (86 + 10 * env) * sc, (50 + 8 * env) * sc, [.62, .74, 1, baseA + .15 * env]);
+        if (ms && burst > .01) {
+          for (let i = 0; i < 28; i++) {
+            const ang = i * 2.399963 + (ms.seed % 97) * .17;
+            const spread = (10 + Math.min(1, ms.age / 2.2) * (36 + (i % 5) * 13)) * sc;
+            const x = mx + Math.cos(ang) * spread * (.9 + .15 * Math.sin(ms.age * 3 + i));
+            const y = my + Math.sin(ang) * spread * .5 + Math.sin(ms.age * 5.5 + i * 1.7) * 4 * sc;
+            const tw = .55 + .45 * Math.sin(ms.age * 7.5 + i * 1.9), a = Math.min(1, burst * tw * 1.25), sz = (1.7 + (i % 4) * .75) * sc;
+            R.sprite('glow', R.sprites.dot, x, y, 0, sz * 2.6, sz, [.82, .9, 1, a]);
+            if (i % 4 === 0) R.sprite('glow', R.sprites.dot, x, y, 0, sz * 5.5, sz * .75, [.86, .93, 1, a * .55]);
+          }
+          for (let i = 0; i < 10; i++) {
+            const y = my + (i - 4.5) * 4.4 * sc + Math.sin(ms.age * 4.2 + i) * 2.4 * sc;
+            const x = mx + Math.sin(ms.age * 2.6 + i * 2.1) * (10 + (i % 3) * 5) * sc;
+            const a = burst * (.36 + .52 * (.5 + .5 * Math.sin(ms.age * 6 + i * 2 + 1)));
+            const w = (22 + (i % 4) * 8 + 6 * Math.sin(ms.age * 3.1 + i)) * sc;
+            R.sprite('glow', R.sprites.dot, x, y, 0, w, (1.7 + (i % 2) * .8) * sc, [.86, .93, 1, a]);
+          }
+          for (let i = 0; i < 7; i++) {
+            const ang = i * .9 + ms.seed * .01;
+            const x = mx + Math.cos(ang) * (6 + i * 3) * sc, y = my + Math.sin(ang) * (4 + i * 2) * sc;
+            const a = burst * (.55 + .35 * Math.sin(ms.age * 8 + i));
+            R.sprite('glow', R.sprites.dot, x, y, 0, 11 * sc, 4 * sc, [.9, .95, 1, a * .7]);
+          }
+        }
       }
     }
   }

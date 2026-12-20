@@ -1,52 +1,72 @@
-// 1.3.1 第十轮（仅安卓）：互动方式（投喂/观鱼）存档字段 + 壁纸点水分支 + 「互动壁纸」状态卡两态文案 + 原生接线守卫。
+// 1.3.3（仅安卓）：互动方式三态（投喂 / 撩拨 / 落花）存档字段 + 壁纸点水分支 + 「互动壁纸」状态卡文案 + 原生接线守卫。
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('vm');
 const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const core = fs.readFileSync(path.join(root, 'core.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-const main = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'MainActivity.java'), 'utf8');
-const pondWeb = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'PondWeb.java'), 'utf8');
+const main = fs.readFileSync(path.join(root, 'android', 'java', 'com/skypond/koipond/MainActivity.java'), 'utf8');
+const pondWeb = fs.readFileSync(path.join(root, 'android', 'java', 'com/skypond/koipond/PondWeb.java'), 'utf8');
 const { sanitizeSave, normalizeInteract } = require('../core.js');
 
 // 抽取 app.js 纯函数区（不碰 DOM）放 VM 跑。
 function loadHelpers() {
   const m = app.match(/\/\/ ===== 安卓时间卡布局：纯函数区[\s\S]*?\/\/ ===== 纯函数区结束 =====/);
   assert.ok(m, '找不到纯函数区标记');
-  return vm.runInNewContext('(function(){' + m[0] + '\nreturn {normalizeInteract,interactHintText,pondTapAction,wallpaperStatusText,wallpaperButtonText,wallpaperEngineText,lockWallpaperStatusText,wallpaperCloseNoteText};})()', {});
+  return vm.runInNewContext('(function(){' + m[0] + '\nreturn {normalizeInteract,nextInteractMode,androidInteractView,interactHintText,pondTapAction,wallpaperStatusText,wallpaperButtonText,wallpaperEngineText,lockWallpaperStatusText,wallpaperCloseNoteText};})()', {});
 }
 
-test('sanitizeSave：interact 缺省/非法值一律 feed，watch 保留，feed 保留', () => {
+test('sanitizeSave/normalizeInteract：三态保留；旧 watch 迁移为撩拨；缺省/非法值一律 feed', () => {
   const base = () => ({ fish: [{ name: '小满' }] });
   assert.equal(sanitizeSave(base()).interact, 'feed', '旧存档无 interact 字段应为 feed');
-  for (const bad of ['watch2', 'WATCH', 'Watch', null, undefined, 1, 0, true, false, {}, [], ['watch'], ' watch ']) {
+  for (const bad of ['watch2', 'WATCH', 'Watch', null, undefined, 1, 0, true, false, {}, [], ['feed'], ' feed ']) {
     assert.equal(sanitizeSave({ ...base(), interact: bad }).interact, 'feed', `非法值应回落 feed：${JSON.stringify(bad)}`);
   }
-  assert.equal(sanitizeSave({ ...base(), interact: 'watch' }).interact, 'watch');
+  assert.equal(sanitizeSave({ ...base(), interact: 'watch' }).interact, 'disturb', '旧 watch（观鱼）迁移为撩拨');
   assert.equal(sanitizeSave({ ...base(), interact: 'feed' }).interact, 'feed');
-  assert.equal(normalizeInteract('watch'), 'watch');
+  assert.equal(sanitizeSave({ ...base(), interact: 'disturb' }).interact, 'disturb');
+  assert.equal(sanitizeSave({ ...base(), interact: 'petal' }).interact, 'petal');
+  assert.equal(normalizeInteract('watch'), 'disturb');
+  assert.equal(normalizeInteract('disturb'), 'disturb');
+  assert.equal(normalizeInteract('petal'), 'petal');
   assert.equal(normalizeInteract('anything'), 'feed');
 });
 
-test('pondTap 分支：安卓 watch 只惊不喂（不受鱼食数量影响）；feed 未过密投喂、过密只涟漪；非安卓忽略 interact', () => {
+test('三态循环：投喂 → 撩拨 → 落花 → 投喂；视图两字文案/图标/提示/aria 一致', () => {
   const h = loadHelpers();
-  assert.equal(h.pondTapAction('watch', 0, true), 'watch');
-  assert.equal(h.pondTapAction('watch', 999, true), 'watch', 'watch 时鱼食再多也只是惊鱼');
+  assert.deepEqual([h.nextInteractMode('feed'), h.nextInteractMode('disturb'), h.nextInteractMode('petal')], ['disturb', 'petal', 'feed']);
+  const feed = h.androidInteractView('feed'), disturb = h.androidInteractView('disturb'), petal = h.androidInteractView('petal');
+  assert.equal(feed.name, '投喂'); assert.equal(disturb.name, '撩拨'); assert.equal(petal.name, '落花');
+  assert.equal(feed.iconId, 'feed'); assert.equal(disturb.iconId, 'ripple'); assert.equal(petal.iconId, 'petal');
+  for (const v of [feed, disturb, petal]) { assert.equal(v.name.length, 2, '按钮文案两字'); assert.ok(v.aria && v.hint && v.desc); }
+  assert.equal(h.interactHintText('feed'), '轻点水面，投下一点欢喜');
+  assert.equal(h.interactHintText('disturb'), '轻点水面，惊起一池生灵');
+  assert.equal(h.interactHintText('petal'), '轻点水面，落下一捧花瓣');
+});
+
+test('pondTap 分支：安卓三态分流；feed 未过密投喂、过密只涟漪；非安卓忽略 interact', () => {
+  const h = loadHelpers();
   assert.equal(h.pondTapAction('feed', 10, true), 'feed');
   assert.equal(h.pondTapAction('feed', 160, true), 'feed', '边界 160 仍可投喂');
   assert.equal(h.pondTapAction('feed', 161, true), 'ripple', '超过 160 只起涟漪');
-  // Windows/网页不读新字段：即使存档里写了 watch 也照旧投喂（行为与 1.3.0 一致）。
-  assert.equal(h.pondTapAction('watch', 10, false), 'feed');
-  assert.equal(h.pondTapAction('watch', 200, false), 'ripple');
+  assert.equal(h.pondTapAction('disturb', 0, true), 'disturb');
+  assert.equal(h.pondTapAction('petal', 0, true), 'petal');
+  assert.equal(h.pondTapAction('watch', 999, true), 'disturb', '旧 watch 迁移为撩拨，不再只惊不喂');
+  // Windows/网页不读新字段：即使存档里写了 disturb/petal 也照旧按鱼食数量走投喂/涟漪。
+  assert.equal(h.pondTapAction('petal', 10, false), 'feed');
+  assert.equal(h.pondTapAction('disturb', 200, false), 'ripple');
   assert.equal(h.pondTapAction('feed', 10, false), 'feed');
-  // 源码接线守卫：pondTap 走 pondTapAction，不再强行 feedMode=true 后喂食；watch 分支只 scare 不 feed。
-  const tap = app.match(/window\.pondTap=\(x,y\)=>\{[\s\S]*?\n/)[0];
-  assert.ok(tap.includes('pondTapAction(interact,simulation.food.length,androidHost)'), 'pondTap 必须按互动方式分流');
+  // 源码接线守卫：安卓走 pondTapAction 分流 + 月亮热区前置；桌面/网页点壁纸走 feedAt（按当前选中技能）。
+  const tap = app.slice(app.indexOf('window.pondTap=(x,y)=>'), app.indexOf('// Wallpaper Engine web wallpaper lifecycle'));
+  assert.ok(tap.includes('if(!androidHost)return feedAt(x,y);'), '桌面/网页 pondTap 必须按当前技能进入 feedAt');
+  assert.ok(tap.includes('pondTapAction(interact,simulation.food.length,androidHost)'), '安卓分支保持 pondTapAction 分流');
+  assert.ok(tap.includes('scene.moonHit(x,y)') && tap.includes('scene.scoopMoon()'), '夜间点到月/月影热区才捞月');
+  assert.ok(tap.includes("action==='disturb'") && tap.includes("action==='petal'"), '撩拨/落花分支接线');
   assert.ok(!/food\.length<=160\)\{feedMode=true;feedAt/.test(tap), '不得保留旧的强行 feedMode=true 写法');
-  assert.ok(tap.includes('simulation.scare'), 'watch/ripple 分支要惊鱼');
+  assert.ok(tap.includes('simulation.scare'), '涟漪兜底分支要惊鱼');
 });
 
 test('「互动壁纸」卡两态文案：状态行 / 主按钮 / 引擎状态（未启用不显示 running）', () => {
@@ -63,37 +83,39 @@ test('「互动壁纸」卡两态文案：状态行 / 主按钮 / 引擎状态�
   assert.equal(h.wallpaperEngineText(true, ''), '');
   assert.equal(h.wallpaperEngineText(true, 'running · 1260×2800'), '壁纸引擎：running · 1260×2800');
   assert.ok(!h.wallpaperEngineText(true, 'a<b>&c').includes('<'), '状态文本须转义 <');
-  assert.equal(h.interactHintText('watch'), '轻点水面，泛起一圈涟漪');
-  assert.equal(h.interactHintText('feed'), '轻点水面，投下一点欢喜');
 });
 
-test('设置面板源码守卫：互动方式两胶囊文案、说明小字、关闭说明、锁屏区块仍在', () => {
-  assert.ok(app.includes("id: 'interact-block'") || app.includes('class="setting-row interact-block"'), '缺「互动方式」行');
-  assert.ok(app.includes("pill('feed','投喂','点水面投下鱼食')"), '缺「投喂」胶囊及文案');
-  assert.ok(app.includes("pill('watch','观鱼','不投食，点水惊得鱼儿散开')"), '缺「观鱼」胶囊及文案');
+test('设置面板源码守卫：互动方式三胶囊文案、说明小字、关闭说明、锁屏区块仍在', () => {
+  assert.ok(app.includes('class="setting-row interact-block"'), '缺「互动方式」行');
+  assert.ok(app.includes('INTERACT_MODES.map(pill)'), '三态胶囊由 INTERACT_MODES 渲染');
+  assert.ok(app.includes("'投喂'") && app.includes("'撩拨'") && app.includes("'落花'"), '面板三态两字文案');
+  assert.ok(!app.includes("pill('watch'"), '旧「观鱼」胶囊已移除');
   assert.ok(app.includes('关闭将打开系统壁纸页，选择系统自带壁纸即可；不会动锁屏的静态图'), '缺关闭说明小字');
   assert.ok(app.includes('${window.PondHost?wallpaperBlockHtml():\'\'}${androidHost&&window.PondHost?interactBlockHtml():\'\'}'), 'renderSettings 应渲染互动壁纸卡 + 互动方式行（仅安卓）');
   assert.ok(app.includes('${androidHost&&window.PondHost?lockscreenBlockHtml():\'\'}'), '锁屏区块不得丢失');
   assert.ok(!app.includes('手机动态壁纸'), '旧标题「手机动态壁纸」应已移除');
-  // 样式：两胶囊 + 卡片的选中态/隐藏态存在。
-  for (const sel of ['.interact-pill.selected', '.wp-status', '.wp-engine[hidden]', '.wallpaper-block']) assert.ok(css.includes(sel), `style.css 缺 ${sel}`);
+  // 样式：胶囊选中态 / 卡片 / 三小点存在。
+  for (const sel of ['.interact-pill.selected', '.wp-status', '.wp-engine[hidden]', '.wallpaper-block', '.interact-dots']) assert.ok(css.includes(sel), `style.css 缺 ${sel}`);
 });
 
 test('同步链路：interact 随存档（仅安卓）写入、随 __pondSync 应用、底栏与面板共用同一字段', () => {
-  assert.ok(app.includes('...(androidHost?{interact}:{})'), 'persist 应仅安卓写入顶层 interact');
-  assert.ok(app.includes('androidHost?interact:null') || app.includes('androidHost?interact:null'), 'editSignature 应包含 interact 以触发 rev 更新');
-  assert.ok(/if\(newer\)\{rev=Number\(data\.rev\);if\(androidHost\)\{interact=normalizeInteract\(s\.interact\);feedMode=interact!==.watch.;syncInteractUI\(\);\}/.test(app),
-    'applyExternalSave 在较新存档到来时应同步 interact/feedMode 与 UI');
+  assert.ok(app.includes('...(androidHost?{interact}:{desktopSkill,toggleSkill})'), 'persist 应仅安卓写入顶层 interact，桌面/网页写入 desktopSkill/toggleSkill');
+  assert.ok(app.includes('androidHost?interact:[desktopSkill,toggleSkill]'), 'editSignature 应包含 interact（安卓）或桌面技能状态');
+  assert.ok(/if\(newer\)\{rev=Number\(data\.rev\);if\(androidHost\)\{interact=normalizeInteract\(s\.interact\);feedMode=interact==='feed';syncInteractUI\(\);\}else\{/.test(app),
+    'applyExternalSave 在较新存档到来时应同步 interact/feedMode 与桌面技能及 UI');
   assert.ok(/function setInteract\(mode\)\{if\(!androidHost\)return;/.test(app), 'setInteract 仅安卓生效');
-  assert.ok(app.includes("setInteract(feedMode?'watch':'feed')"), '底栏投喂按钮点按应写回同一 interact 字段');
-  assert.ok(app.includes("else{feedMode=!feedMode;syncInteractUI();toast("), '非安卓（Windows/网页）底栏按钮保持原 toggle 行为');
+  assert.ok(app.includes('setInteract(nextInteractMode(interact))'), '底栏按钮三态循环写回同一 interact 字段');
+  const feedClick = app.slice(app.indexOf("$('#feed-button').addEventListener('click'"), app.indexOf('// 1.3.8 落花'));
+  assert.ok(feedClick.includes("nextDesktopSkill(desktopSkill,toggleSkill,'toggle')") && app.includes("const next=toggle==='feed'?'disturb':'feed';"), '非安卓（Windows/网页）底栏按钮切换投喂↔撩拨与图标/文字');
+  assert.ok(app.includes("if(skill==='petal')return {skill:toggle,toggle};"), '落花状态下点切换按钮应恢复对应投喂/撩拨模式');
+  assert.ok(feedClick.includes('androidHaptic()') && feedClick.includes('toast('), '安卓切换带轻触感与 toast');
   assert.ok(/document\.querySelectorAll\('\[data-interact\]'\)\.forEach\(b=>b\.addEventListener\('click',/.test(app), '面板胶囊点击接线缺失');
   assert.ok(app.includes("window.__pondWallpaperRefresh=refreshWallpaperCard"), '缺 __pondWallpaperRefresh 全局刷新入口');
   assert.ok(app.includes('else if(typeof refreshWallpaperCard===\'function\')refreshWallpaperCard();'), 'visibilitychange 回前台应刷新卡片');
   assert.ok(core.includes('normalizeInteract'), 'core.js 应有 normalizeInteract');
 });
 
-test('原生接线：关闭互动壁纸走已验回退顺序落系统壁纸页；onResume 刷新卡片', () => {
+test('原生接线：关闭互动壁纸走已验回退顺序落系统壁纸页；onResume 刷新卡片；轻触感桥接', () => {
   assert.ok(pondWeb.includes('public void openWallpaperSettings()'), 'PondWeb.Host 缺 openWallpaperSettings');
   const fn = pondWeb.match(/static void openSystemWallpaperPage\(Context context\) \{[\s\S]*?\n    \}/);
   assert.ok(fn, '缺 openSystemWallpaperPage');
@@ -113,8 +135,10 @@ test('原生接线：关闭互动壁纸走已验回退顺序落系统壁纸页�
   // 「设为互动壁纸」用既有 openWallpaperPicker（vivo 预览页）；「关闭互动壁纸」用 openWallpaperSettings。
   assert.ok(app.includes('if(PondHost.isWallpaperActive()){if(PondHost.openWallpaperSettings)PondHost.openWallpaperSettings();'), '主按钮已启用时应调 openWallpaperSettings');
   assert.ok(app.includes('else PondHost.setWallpaper();'), '未启用时主按钮应调 setWallpaper（openWallpaperPicker）');
+  // 1.3.3 轻触感：原生桥接 haptic() 走 KEYBOARD_TAP（API 3 起兼容常量），主线程 post；Web 侧 androidHaptic 经 PondHost.haptic 调用并兜底 navigator.vibrate。
+  assert.ok(/@JavascriptInterface\s+public void haptic\(\) \{[\s\S]*?performHapticFeedback\(android\.view\.HapticFeedbackConstants\.KEYBOARD_TAP\)/.test(pondWeb), 'Host 缺 haptic() 桥接（KEYBOARD_TAP 轻震）');
+  assert.ok(app.includes('PondHost.haptic') && app.includes('navigator.vibrate'), 'Web 侧触感桥接 + vibrate 兜底接线');
 });
-
 
 test('第十一轮：vivo 应用范围提示文案 + 锁屏动态壁纸状态行/关闭说明（选「锁屏与桌面」后可感知）', () => {
   const h = loadHelpers();
@@ -146,16 +170,16 @@ test('第十一轮：vivo 应用范围提示文案 + 锁屏动态壁纸状态行
   assert.ok(css.includes('.wp-status[hidden]'), 'style.css 应保证 hidden 的状态行不显示');
 });
 
-test('1.3.2 版本号：version.json / package.json / csproj / app.manifest 一致', () => {
+test('1.3.3 版本号：version.json / package.json / csproj / app.manifest 一致（Windows 1.3.8 不动；Android 1.3.3/21）', () => {
   const v = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));
-  assert.equal(v.version, '1.3.2');
-  assert.equal(v.android.versionName, '1.3.2');
-  assert.equal(v.android.versionCode, 16);
-  assert.equal(v.windows.fileVersion, '1.3.2.0');
-  assert.equal(v.windows.manifestVersion, '1.3.2.0');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '1.3.2');
-  assert.ok(fs.readFileSync(path.join(root, 'native/windows/SkyPond.csproj'), 'utf8').includes('<Version>1.3.2</Version>'));
-  assert.ok(fs.readFileSync(path.join(root, 'native/windows/app.manifest'), 'utf8').includes('version="1.3.2.0"'));
+  assert.equal(v.version, '1.3.8');
+  assert.equal(v.android.versionName, '1.3.3', 'Android 版本名保持 1.3.3');
+  assert.equal(v.android.versionCode, 21, 'Android versionCode 每版递增 1：20 → 21');
+  assert.equal(v.windows.fileVersion, '1.3.8.0');
+  assert.equal(v.windows.manifestVersion, '1.3.8.0');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '1.3.8');
+  assert.ok(fs.readFileSync(path.join(root, 'native/windows/SkyPond.csproj'), 'utf8').includes('<Version>1.3.8</Version>'));
+  assert.ok(fs.readFileSync(path.join(root, 'native/windows/app.manifest'), 'utf8').includes('version="1.3.8.0"'));
 });
 
 

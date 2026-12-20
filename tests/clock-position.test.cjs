@@ -417,8 +417,8 @@ test('调整模式 DOM：index.html 静态操作条恰有 恢复默认/设为默
 
 test('调整模式互斥：投喂被 clockAdjusting 拦截，dock/提示隐藏，卡片仅调整模式可拖', () => {
   // 投喂主路径与壁纸宿主入口都要在调整模式早退。
-  assert.ok(/function feedAt\(x,y\)\{if\(clockAdjusting\)return;/.test(app), 'feedAt 顶部应在调整模式直接返回');
-  assert.ok(/window\.pondTap=\(x,y\)=>\{if\(clockAdjusting\)return;/.test(app), 'pondTap 顶部应在调整模式直接返回');
+  assert.ok(/function feedAt\(x,y\)\{if\(clockAdjusting\)return/.test(app), 'feedAt 顶部应在调整模式直接返回');
+  assert.ok(/window\.pondTap=\(x,y\)=>\{\s*if\(clockAdjusting\)return;/.test(app), 'pondTap 顶部应在调整模式直接返回');
   // CSS：调整模式隐藏原 dock 与投喂提示；卡片平时 pointer-events:none，调整时 auto + touch-action:none。
   assert.ok(/body\.android\.clock-adjusting \.bottom-ui>\.pond-hint,[\s\S]*?body\.android\.clock-adjusting \.bottom-ui>\.dock\{display:none;\}/.test(css),
     '调整模式应隐藏 .pond-hint 与 .dock');
@@ -494,7 +494,16 @@ test('样式：安卓整体隐藏旧信息卡（含壁纸 !important 特判）�
     '安卓（含壁纸）应整体 display:none 旧信息卡，且壁纸选择器带 !important 与足够特异性');
   const hideSelectors = [...css.matchAll(/([^{}]*\.weather-float[^{}]*)\{display:none!important\}/g)].map(m => m[1]);
   assert.ok(hideSelectors.length >= 1, '应至少有一条隐藏旧卡的 !important 规则');
-  for (const sel of hideSelectors) assert.ok(sel.includes('body.android'), `隐藏旧卡选择器必须限定安卓作用域：${sel.trim()}`);
+  for (const sel of hideSelectors) {
+    // 1.3.3：Windows/网页精简形态会隐藏卡内子项（节气/寄语/位置等），允许 body:not(.android) 作用域；
+    // 但“隐藏整张卡本身”的选择器仍必须限定安卓作用域（或明确非安卓）。
+    assert.ok(sel.includes('body.android') || sel.includes('body:not(.android)'), `隐藏选择器必须限定平台作用域：${sel.trim()}`);
+    for (const part of sel.split(',')) {
+      if (/\.weather-float\s*$/.test(part.trim())) {
+        assert.ok(part.includes('body.android'), `隐藏整张旧卡的选择器必须限定安卓作用域：${part.trim()}`);
+      }
+    }
+  }
   const cardRule = css.match(/body\.android #android-time-card\{([\s\S]*?)\}/);
   assert.ok(cardRule, '缺少 body.android #android-time-card 规则');
   const body = cardRule[1];

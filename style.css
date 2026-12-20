@@ -1,6 +1,9 @@
 @font-face{font-family:"SkyPond Serif";src:url("assets/fonts/skypond-serif.woff2") format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
 :root{font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:#344b40;font-synthesis:none;--paper:#f6f4e8;--ink:#344b40;--muted:#879184;--line:#d9ddcd;--accent:#577363;--rust:#ac634b;--brand-font:"SkyPond Serif","Noto Serif SC","Source Han Serif SC","Songti SC",serif}
-*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#748d79}button,input,select{font:inherit}button{cursor:pointer}button,input,select{outline-offset:4px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #577363}button{color:inherit}svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}button{border:0}#pond{position:fixed;inset:0;isolation:isolate}.pond-bed,.water-tint,.vignette,#world,#labels{position:absolute;inset:0;width:100%;height:100%}#labels{pointer-events:none}.gl .pond-bed,.gl .water-tint,.gl .vignette{display:none}.pond-bed{background:#8fa791 url('assets/pond.webp') center/cover no-repeat;filter:saturate(.69) brightness(.96);transition:filter 3s}.water-tint{background:rgba(181,209,184,.14);pointer-events:none;transition:background 3s}.vignette{box-shadow:inset 0 0 150px #17362f40;pointer-events:none}#world{touch-action:none;cursor:crosshair}.ui{transition:opacity .5s,transform .5s}.masthead{position:absolute;left:50%;top:calc(34px + var(--safe-top,0px));transform:translateX(-50%);display:flex;align-items:center;gap:14px;pointer-events:none;z-index:2}.seal{display:block;width:38px;height:auto;aspect-ratio:1/1;object-fit:contain;border-radius:4px;transform:translateY(-1%)}.masthead h1{font-family:var(--brand-font);font-weight:500;font-size:30px;letter-spacing:8px;margin:0 0 6px;text-shadow:0 1px 14px #f6f4dd;color:#2b493b;font-synthesis:weight;white-space:nowrap}.masthead p{font-family:var(--brand-font);font-size:8px;letter-spacing:2.4px;margin:0;color:#3d5c48;text-align:center;line-height:1.7}.brand-tagline span{display:block;white-space:nowrap}.icon-button{display:grid;place-items:center;width:29px;height:29px;background:transparent;border-radius:50%;color:#69806a}.icon-button:hover{background:#536b4612}.icon-button svg{width:17px;height:17px}#clock{display:block;font-size:27px;letter-spacing:1.5px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1}#calendar{font-size:10px;letter-spacing:1px;color:#6c7e6a;line-height:1.45}#lunar{font-size:10px;letter-spacing:1px;color:#6c7e6a;line-height:1.45}.status-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#749265;box-shadow:0 0 0 3px #74926512;flex-shrink:0}.verse{position:absolute;top:38%;right:calc(40px + var(--safe-right,0px));display:flex;gap:11px;pointer-events:auto;cursor:pointer;color:#2f5546b3;opacity:0;transition:opacity .8s ease}.verse.show{opacity:1}.verse.long>span{font-size:15px;letter-spacing:4px}.verse>span{writing-mode:vertical-rl;font-family:var(--brand-font);font-size:16px;letter-spacing:8px;text-shadow:0 1px 10px #f2f3d9}.verse i{align-self:flex-end;writing-mode:vertical-rl;font-family:var(--brand-font);font-style:normal;font-size:9px;color:#935f4c;border:1px solid #935f4c88;padding:5px 3px;border-radius:2px;line-height:1.2}.pond-meta{position:absolute;bottom:calc(35px + var(--dock-inset,0px) + var(--safe-bottom,0px));left:calc(35px + var(--safe-left,0px));display:flex;align-items:center;gap:9px;font-size:10px;letter-spacing:.5px;color:#edf2e6;text-shadow:0 1px 5px #344735}.meta-divider{width:1px;height:9px;background:#e4ecdc50;margin:0 3px}.bottom-ui{position:absolute;left:50%;bottom:calc(28px + var(--dock-inset,0px) + var(--safe-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;flex-direction:column}.pond-hint{font-size:11px;letter-spacing:3px;margin:0 0 18px;color:#f7f7e9;text-shadow:0 1px 6px #273c2f}.dock{display:flex;align-items:center;padding:7px;gap:3px;border:1px solid #fbf8e5bd;background:#f4f3e6e8;box-shadow:0 8px 32px #23463524,0 1px 3px #23463512;backdrop-filter:blur(10px);border-radius:14px}.dock-button{background:transparent;display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:11px;padding:12px 14px;border-radius:9px;transition:background .2s,transform .2s;color:#67745f}.dock-button:hover{background:#6c825415;transform:translateY(-1px)}.dock-button.active{background:#58715c;color:#fffef1;box-shadow:0 3px 8px #44584020}.dock-button.compact{padding:12px 11px}.dock-button svg{width:19px;height:19px}.dock-divider{width:1px;height:22px;background:#6d795c22;margin:0 3px}#toast{position:absolute;top:calc(30px + var(--safe-top,0px));left:50%;transform:translate(-50%,-15px);background:#f5f3e6ed;padding:12px 22px;border-radius:10px;box-shadow:0 5px 25px #26433418;font-size:12px;opacity:0;pointer-events:none;transition:.25s;max-width:80vw;text-align:center}#toast.visible{opacity:1;transform:translate(-50%,0)}.zen .ui{opacity:0;pointer-events:none}.zen-exit{position:absolute;right:calc(25px + var(--safe-right,0px));bottom:calc(25px + var(--dock-inset,0px) + var(--safe-bottom,0px));border:1px solid #ffffff55;border-radius:8px;background:#e7eedb80;padding:9px 13px;opacity:.45;font-size:11px;backdrop-filter:blur(10px)}.zen-exit:hover{opacity:1}kbd{font:9px sans-serif;padding:2px 4px;border:1px solid #65745655;border-radius:3px;margin-left:6px}dialog{width:520px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 50px);padding:27px;border:1px solid #ffffffbb;border-radius:20px;background:#f6f4eaf5;box-shadow:0 30px 100px #162b3240;color:var(--ink);overflow:auto}dialog::backdrop{background:#193b3447;backdrop-filter:blur(7px)}.panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}.eyebrow{font-size:8px;letter-spacing:2.3px;color:#99a08d}h2{font-family:var(--brand-font);font-weight:500;font-size:25px;letter-spacing:4px;margin:7px 0 0}h3{font-family:"STKaiti","华文楷体","Kaiti SC","楷体",serif;font-size:13px;font-weight:500;letter-spacing:2px;margin:23px 0 12px}.description{font-size:11px;line-height:1.9;color:#85917e;margin:0 0 18px}.tabs,.weather-options{display:flex;gap:7px}.tab,.weather-option{flex:1;border:1px solid #dce0d1;background:#fffef638;border-radius:8px;padding:11px 5px;font-size:11px}.tab.selected,.weather-option.selected{border-color:#6f8669;background:#e3e9d9;color:#466241}.fish-preview{position:relative;margin:17px 0;background:radial-gradient(ellipse,#b1c4b1,#94ab9b);border-radius:11px;overflow:hidden}.fish-preview canvas{display:block;width:100%;height:145px}.preview-label{position:absolute;bottom:12px;left:14px;font-size:9px;letter-spacing:2px;color:#eef2e8}.form-row{display:flex;gap:12px;align-items:center;margin:13px 0;font-size:11px}.form-row label{flex-shrink:0;min-width:55px}.form-row input[type=text]{flex:1;min-width:0}input[type=text],select{border:1px solid #d9dfce;background:#fcfbf4;border-radius:7px;padding:10px 12px;color:#3f5547;font-size:12px;width:100%}input[type=range]{accent-color:#657f65;min-width:60px;flex:1}input[type=checkbox]{accent-color:#657f65;width:17px;height:17px;cursor:pointer}.primary,.secondary{padding:11px 18px;border-radius:8px;font-size:11px;background:#526e5e;color:#fffcf0;border:1px solid #526e5e}.secondary{background:transparent;color:#5a725e;border-color:#ced6c4}.primary:hover{background:#3d5a4c}.primary:disabled{opacity:.55;cursor:wait}.palette{display:flex;gap:10px}.swatch{width:23px;height:23px;border-radius:50%;border:3px solid #f6f4ea;box-shadow:0 0 0 1px #d5dacb}.swatch.selected{box-shadow:0 0 0 1.5px #6b7c63}.form-actions{display:flex;justify-content:space-between;align-items:center;margin:18px 0 6px;gap:10px}.small-note{font-size:10px;color:#909780;line-height:1.8}.fish-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;max-height:245px;overflow:auto;padding:3px}.fish-tile{border:1px solid #d9dfd1;border-radius:9px;overflow:hidden;background:#fbfbf1}.fish-thumb{height:63px;background:linear-gradient(120deg,#a9bdb0,#819e90);display:flex;align-items:center;justify-content:center}.fish-thumb canvas{max-width:100%;height:60px}.fish-tile-foot{display:flex;align-items:center;justify-content:space-between;padding:9px;gap:4px}.fish-tile-foot span{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edit-fish{background:none;color:#8c9880;font-size:9px;padding:2px}.rank-row{display:flex;align-items:center;gap:14px;padding:13px 2px;border-bottom:1px solid #dce0d2}.rank-number{width:18px;color:#98a087;font:italic 20px Georgia}.rank-row:nth-child(-n+3) .rank-number{color:#ac8050}.rank-thumbnail{width:72px;height:43px;background:#adc0ae;border-radius:7px}.rank-info{flex:1;font-size:12px}.rank-info small{display:block;color:#96a08c;font-size:9px;margin-top:4px}.rank-score{font:22px Georgia;color:#697a5d}.rank-score small{font:9px sans-serif;padding-left:4px;color:#939c88}.ranking-list{max-height:440px;overflow:auto}.weather-option{display:flex;align-items:center;flex-direction:column;gap:8px;padding:16px 5px}.weather-option svg{width:23px;height:23px}.city-results{display:flex;gap:6px;flex-direction:column;margin-top:8px}.city-result{text-align:left;background:#e7ebde;border-radius:7px;padding:11px;font-size:11px}.weather-info{padding:14px;background:#e7ebde;border-radius:9px;font-size:11px;line-height:1.9;margin-top:16px;color:#6f7e63}.weather-info a{color:inherit}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:17px 0;border-bottom:1px solid #dce0d2;font-size:12px}.setting-row small{display:block;font-size:10px;margin-top:5px;color:#949c87}.setting-row input[type=range]{max-width:140px}.setting-row select{max-width:120px}.setting-row[hidden]{display:none}.setting-row.sub{padding-left:18px;border-bottom-style:dashed;border-bottom-color:#e3e6d8}.setting-row.sub small{color:#a3a994}.ranking-list.compact{max-height:210px}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#748d79}button,input,select{font:inherit}button{cursor:pointer}button,input,select{outline-offset:4px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #577363}button{color:inherit}svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}button{border:0}#pond{position:fixed;inset:0;isolation:isolate}.pond-bed,.water-tint,.vignette,#world,#labels{position:absolute;inset:0;width:100%;height:100%}#labels{pointer-events:none}.gl .pond-bed,.gl .water-tint,.gl .vignette{display:none}.pond-bed{background:#8fa791 url('assets/pond.webp') center/cover no-repeat;filter:saturate(.69) brightness(.96);transition:filter 3s}.water-tint{background:rgba(181,209,184,.14);pointer-events:none;transition:background 3s}.vignette{box-shadow:inset 0 0 150px #17362f40;pointer-events:none}#world{touch-action:none;cursor:crosshair;z-index:0}
+/* 1.3.8 观感：落花/涟漪/碎芒画在池塘画布层（z:0），始终位于时间卡/铭牌/诗词/Dock（z:2）下方；壁纸/安卓恢复系统默认指针。 */
+.masthead,.weather-float,.verse,.pond-meta,.bottom-ui{z-index:2}
+body.wallpaper #world,body.android #world{cursor:default!important}.ui{transition:opacity .5s,transform .5s}.masthead{position:absolute;left:50%;top:calc(34px + var(--safe-top,0px));transform:translateX(-50%);display:flex;align-items:center;gap:14px;pointer-events:none;z-index:2}.seal{display:block;width:38px;height:auto;aspect-ratio:1/1;object-fit:contain;border-radius:4px;transform:translateY(-1%)}.masthead h1{font-family:var(--brand-font);font-weight:500;font-size:30px;letter-spacing:8px;margin:0 0 6px;text-shadow:0 1px 14px #f6f4dd;color:#2b493b;font-synthesis:weight;white-space:nowrap}.masthead p{font-family:var(--brand-font);font-size:8px;letter-spacing:2.4px;margin:0;color:#3d5c48;text-align:center;line-height:1.7}.brand-tagline span{display:block;white-space:nowrap}.icon-button{display:grid;place-items:center;width:29px;height:29px;background:transparent;border-radius:50%;color:#69806a}.icon-button:hover{background:#536b4612}.icon-button svg{width:17px;height:17px}#clock{display:block;font-size:27px;letter-spacing:1.5px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1}#calendar{font-size:10px;letter-spacing:1px;color:#6c7e6a;line-height:1.45}#lunar{font-size:10px;letter-spacing:1px;color:#6c7e6a;line-height:1.45}.status-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#749265;box-shadow:0 0 0 3px #74926512;flex-shrink:0}.verse{position:absolute;top:38%;right:calc(40px + var(--safe-right,0px));display:flex;gap:11px;pointer-events:auto;cursor:pointer;color:#2f5546b3;opacity:0;transition:opacity .8s ease}.verse.show{opacity:1}.verse.long>span{font-size:15px;letter-spacing:4px}.verse>span{writing-mode:vertical-rl;font-family:var(--brand-font);font-size:16px;letter-spacing:8px;text-shadow:0 1px 10px #f2f3d9}.verse i{align-self:flex-end;writing-mode:vertical-rl;font-family:var(--brand-font);font-style:normal;font-size:9px;color:#935f4c;border:1px solid #935f4c88;padding:5px 3px;border-radius:2px;line-height:1.2}.pond-meta{position:absolute;bottom:calc(35px + var(--dock-inset,0px) + var(--safe-bottom,0px));left:calc(35px + var(--safe-left,0px));display:flex;align-items:center;gap:9px;font-size:10px;letter-spacing:.5px;color:#edf2e6;text-shadow:0 1px 5px #344735}.meta-divider{width:1px;height:9px;background:#e4ecdc50;margin:0 3px}.bottom-ui{position:absolute;left:50%;bottom:calc(28px + var(--dock-inset,0px) + var(--safe-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;flex-direction:column}.pond-hint{font-size:11px;letter-spacing:3px;margin:0 0 18px;color:#f7f7e9;text-shadow:0 1px 6px #273c2f}.dock{display:flex;align-items:center;padding:7px;gap:3px;border:1px solid #fbf8e5bd;background:#f4f3e6e8;box-shadow:0 8px 32px #23463524,0 1px 3px #23463512;backdrop-filter:blur(10px);border-radius:14px}.dock-button{background:transparent;display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:11px;padding:12px 14px;border-radius:9px;transition:background .2s,transform .2s;color:#67745f}.dock-button:hover{background:#6c825415;transform:translateY(-1px)}.dock-button.active{background:#58715c;color:#fffef1;box-shadow:0 3px 8px #44584020}.dock-button.compact{padding:12px 11px}.dock-button svg{width:19px;height:19px}.dock-divider{width:1px;height:22px;background:#6d795c22;margin:0 3px}#toast{position:absolute;top:calc(30px + var(--safe-top,0px));left:50%;transform:translate(-50%,-15px);background:#f5f3e6ed;padding:12px 22px;border-radius:10px;box-shadow:0 5px 25px #26433418;font-size:12px;opacity:0;pointer-events:none;transition:.25s;max-width:80vw;text-align:center}#toast.visible{opacity:1;transform:translate(-50%,0)}.zen .ui{opacity:0;pointer-events:none}.zen-exit{position:absolute;right:calc(25px + var(--safe-right,0px));bottom:calc(25px + var(--dock-inset,0px) + var(--safe-bottom,0px));border:1px solid #ffffff55;border-radius:8px;background:#e7eedb80;padding:9px 13px;opacity:.45;font-size:11px;backdrop-filter:blur(10px)}.zen-exit:hover{opacity:1}kbd{font:9px sans-serif;padding:2px 4px;border:1px solid #65745655;border-radius:3px;margin-left:6px}dialog{width:520px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 50px);padding:27px;border:1px solid #ffffffbb;border-radius:20px;background:#f6f4eaf5;box-shadow:0 30px 100px #162b3240;color:var(--ink);overflow:auto}dialog::backdrop{background:#193b3447;backdrop-filter:blur(7px)}.panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}.eyebrow{font-size:8px;letter-spacing:2.3px;color:#99a08d}h2{font-family:var(--brand-font);font-weight:500;font-size:25px;letter-spacing:4px;margin:7px 0 0}h3{font-family:"STKaiti","华文楷体","Kaiti SC","楷体",serif;font-size:13px;font-weight:500;letter-spacing:2px;margin:23px 0 12px}.description{font-size:11px;line-height:1.9;color:#85917e;margin:0 0 18px}.tabs,.weather-options{display:flex;gap:7px}.tab,.weather-option{flex:1;border:1px solid #dce0d1;background:#fffef638;border-radius:8px;padding:11px 5px;font-size:11px}.tab.selected,.weather-option.selected{border-color:#6f8669;background:#e3e9d9;color:#466241}.fish-preview{position:relative;margin:17px 0;background:radial-gradient(ellipse,#b1c4b1,#94ab9b);border-radius:11px;overflow:hidden}.fish-preview canvas{display:block;width:100%;height:145px}.preview-label{position:absolute;bottom:12px;left:14px;font-size:9px;letter-spacing:2px;color:#eef2e8}.form-row{display:flex;gap:12px;align-items:center;margin:13px 0;font-size:11px}.form-row label{flex-shrink:0;min-width:55px}.form-row input[type=text]{flex:1;min-width:0}input[type=text],select{border:1px solid #d9dfce;background:#fcfbf4;border-radius:7px;padding:10px 12px;color:#3f5547;font-size:12px;width:100%}input[type=range]{accent-color:#657f65;min-width:60px;flex:1}input[type=checkbox]{accent-color:#657f65;width:17px;height:17px;cursor:pointer}.primary,.secondary{padding:11px 18px;border-radius:8px;font-size:11px;background:#526e5e;color:#fffcf0;border:1px solid #526e5e}.secondary{background:transparent;color:#5a725e;border-color:#ced6c4}.primary:hover{background:#3d5a4c}.primary:disabled{opacity:.55;cursor:wait}.palette{display:flex;gap:10px}.swatch{width:23px;height:23px;border-radius:50%;border:3px solid #f6f4ea;box-shadow:0 0 0 1px #d5dacb}.swatch.selected{box-shadow:0 0 0 1.5px #6b7c63}.form-actions{display:flex;justify-content:space-between;align-items:center;margin:18px 0 6px;gap:10px}.small-note{font-size:10px;color:#909780;line-height:1.8}.fish-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;max-height:245px;overflow:auto;padding:3px}.fish-tile{border:1px solid #d9dfd1;border-radius:9px;overflow:hidden;background:#fbfbf1}.fish-thumb{height:63px;background:linear-gradient(120deg,#a9bdb0,#819e90);display:flex;align-items:center;justify-content:center}.fish-thumb canvas{max-width:100%;height:60px}.fish-tile-foot{display:flex;align-items:center;justify-content:space-between;padding:9px;gap:4px}.fish-tile-foot span{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edit-fish{background:none;color:#8c9880;font-size:9px;padding:2px}.rank-row{display:flex;align-items:center;gap:14px;padding:13px 2px;border-bottom:1px solid #dce0d2}.rank-number{width:18px;color:#98a087;font:italic 20px Georgia}.rank-row:nth-child(-n+3) .rank-number{color:#ac8050}.rank-thumbnail{width:72px;height:43px;background:#adc0ae;border-radius:7px}.rank-info{flex:1;font-size:12px}.rank-info small{display:block;color:#96a08c;font-size:9px;margin-top:4px}.rank-score{font:22px Georgia;color:#697a5d}.rank-score small{font:9px sans-serif;padding-left:4px;color:#939c88}.ranking-list{max-height:440px;overflow:auto}.weather-option{display:flex;align-items:center;flex-direction:column;gap:8px;padding:16px 5px}.weather-option svg{width:23px;height:23px}.city-results{display:flex;gap:6px;flex-direction:column;margin-top:8px}.city-result{text-align:left;background:#e7ebde;border-radius:7px;padding:11px;font-size:11px}.weather-info{padding:14px;background:#e7ebde;border-radius:9px;font-size:11px;line-height:1.9;margin-top:16px;color:#6f7e63}.weather-info a{color:inherit}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:17px 0;border-bottom:1px solid #dce0d2;font-size:12px}.setting-row small{display:block;font-size:10px;margin-top:5px;color:#949c87}.setting-row input[type=range]{max-width:140px}.setting-row select{max-width:120px}.setting-row[hidden]{display:none}.setting-row.sub{padding-left:18px;border-bottom-style:dashed;border-bottom-color:#e3e6d8}.setting-row.sub small{color:#a3a994}.ranking-list.compact{max-height:210px}
 .now-card{border:1px solid #e0e5d4;background:#fbfbf1;border-radius:12px;padding:14px 16px;margin:0 0 4px}.now-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.now-title{font-family:"STXingkai","华文行楷","STKaiti","华文楷体","Kaiti SC","楷体",serif;font-size:18px;letter-spacing:3px}.now-title span{display:block;font:8px sans-serif;letter-spacing:2px;color:#a2a894;margin-top:3px}.now-switch{display:flex;align-items:center;gap:6px;font-size:10px;color:#6d7d66;cursor:pointer;flex-shrink:0;padding-top:3px}.now-line{font-size:11px;color:#6d7d66;margin:11px 0 0;letter-spacing:.3px}.now-set{font-size:11px;color:#466241;margin:7px 0 0;background:#e9efdf;border-radius:6px;padding:7px 10px;line-height:1.6}.now-take{margin-top:10px;padding:8px 13px}.now-city{border-top:1px dashed #e0e4d6;margin-top:12px;padding-top:11px}.now-city-line{display:flex;align-items:center;gap:9px;font-size:10px;color:#8b9680}.now-city-line strong{font-size:11px;color:#42564a;font-weight:500}.now-city-btn{margin-left:auto;padding:6px 11px;font-size:10px}.now-city-form{margin:9px 0 0}.seg{display:flex;border:1px solid #dce0d1;border-radius:9px;overflow:hidden;margin:0 0 9px;background:#fffef638}.seg-btn{flex:1;padding:10px 4px;font-size:11px;background:transparent;transition:background .2s,color .2s}.seg-btn.selected{background:#58715c;color:#fffef1}.seg-btn+.seg-btn{border-left:1px solid #dce0d1}#day-tabs[hidden],#night-tabs[hidden],#manual-groups[hidden],#city-form[hidden]{display:none}.dialog-footer{margin-top:14px;font-size:10px;color:#99a28f;line-height:1.9}
 /* ===== 1.3.1 第四轮：安卓锁屏静态壁纸 + 10 秒循环视频导出（仅安卓壳渲染）===== */
 .lockscreen-block,.loop-block{display:block;align-items:stretch;gap:0;min-width:0;scroll-margin-top:78px}
@@ -17,7 +20,7 @@
 .lock-actions .ghost{background:transparent;color:#5a725e;border:1px solid #ced6c4;border-radius:8px;font-size:11px}
 .lock-note{font-size:10px;color:#949c87;line-height:1.7;margin:9px 0 0}
 .loop-block .lock-actions{margin-top:10px}
-/* 1.3.1 第十轮（仅安卓渲染）：状态感知的「互动壁纸」卡 + 「互动方式」投喂/观鱼胶囊 */
+/* 1.3.3（仅安卓渲染）：状态感知的「互动壁纸」卡 + 「互动方式」投喂/撩拨/落花三态胶囊 */
 .wallpaper-block,.interact-block{display:block;align-items:stretch;gap:0;min-width:0;scroll-margin-top:78px}
 .wallpaper-block .wp-head,.interact-block .wp-head{font-size:12px;color:#3f5547}
 .wp-status{margin:10px 0 0;font-size:11px;font-weight:600;color:#3f5547;line-height:1.6}
@@ -205,3 +208,323 @@ body.android.clock-adjusting #android-time-card:active{cursor:grabbing;}
   body.android #android-time-card #clock{font-size:22px}
   body.android .android-time-date #calendar{font-size:9px;letter-spacing:.2px}
   body.android .android-time-date #lunar{font-size:8.5px;letter-spacing:0}}
+/* 1.3.3 安卓三态单按钮：三小点指示循环位置（桌面/网页隐藏）；按钮宽度稳定、触控目标 ≥48dp，不依赖 hover/右键。 */
+.interact-dots{display:none}
+body.android .interact-dots{display:inline-flex;align-items:center;gap:3px;margin-top:1px}
+body.android .interact-dots i{width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.32}
+body.android .interact-dots i.on{opacity:1}
+body.android #feed-button{min-width:76px;min-height:48px;flex-direction:column;gap:5px}
+body.android #feed-button .interact-dots i.on{background:#fffef1}
+
+/* 安卓对抗整改（Android 1.3.3 / code 18）：铭牌顶部归位、诗词朱印恢复、沉浸退出去桌面化、控件尺寸/热区统一（仅 body.android；Windows/网页不生效）。 */
+/* 铭牌：窄屏媒体查询把品牌铭牌压到 172/168px 偏下；安卓回到顶部安全区下沿，紧凑横排，不压底部时间卡与右侧诗词。 */
+body.android .masthead{top:calc(10px + var(--safe-top,0px));gap:10px;padding:8px 12px;transform:translateX(-50%);}
+body.android .masthead h1{font-size:22px;letter-spacing:5px;margin:0 0 4px}
+body.android .masthead p{font-size:6px;letter-spacing:1.2px;margin:0}
+body.android .masthead .seal{width:28px}
+/* 诗词朱印：复用原素材 assets/seal.webp，不重画/不变形/不裁切；竖排诗列下方靠右落款，尺寸随窄屏收窄。 */
+body.android .verse .verse-seal{display:block;width:28px;height:28px;align-self:flex-end;margin:0 2px 3px;object-fit:contain;border-radius:3px;}
+/* 沉浸退出：手机触控入口，去掉桌面 kbd/Esc 字样与快捷键文案；极淡半透明胶囊，避让底部安全区/手势条。 */
+body.android .zen-exit{position:absolute;right:calc(16px + var(--safe-right,0px));bottom:calc(20px + var(--safe-bottom,0px));min-width:92px;min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border:1px solid #ffffff40;border-radius:12px;background:rgba(21,37,31,.55);color:#f3f0df;font-size:13px;opacity:.85;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+body.android .zen-exit kbd.zen-esc{display:none}
+/* 非沉浸态退出胶囊必须隐藏：display:flex 会覆盖 UA 的 [hidden] 默认，需显式兜底，避免「退出沉浸」文字露在 Dock 边缘。 */
+body.android .zen-exit[hidden]{display:none!important}
+/* 设置页模板已移除安卓全屏观鱼按钮；样式兜底，确保残留节点不显示。（四时面板的 Open-Meteo 来源说明 footer 保留可见，不参与隐藏。） */
+body.android #fullscreen{display:none}
+/* 控件触控热区 ≥48dp（基准 1dp≈1px），次要按钮/互动胶囊/紧凑 dock 按钮统一最小高度。 */
+body.android .dock-button.compact{min-height:48px}
+body.android .interact-pill{min-height:48px}
+body.android .setting-row .secondary,body.android .lock-actions .secondary,body.android .lock-actions .ghost{min-height:48px}
+body.android select{min-height:48px}
+body.android .sound-ctl{gap:10px;flex-wrap:wrap}
+/* 水声/音乐/白噪下拉：4 字选项（溪流潺潺/叠水瀑声/山泉叮咚等）+ 原生箭头不得被裁；加宽并收窄内边距，窄屏/横屏随 sound-ctl 换行。 */
+body.android .sound-ctl select{min-width:112px;width:auto;padding:10px 10px;white-space:nowrap}
+body.android .setting-row{gap:14px}
+/* toast 避让铭牌：横屏（>600px）不命中窄屏 206px 规则，默认 30px 会被 .masthead 压住；安卓统一落到铭牌下方（竖屏仍保留窄屏 206px）。 */
+body.android #toast{top:calc(100px + var(--safe-top,0px));z-index:6}
+@media(max-width:600px){body.android #toast{top:calc(206px + var(--safe-top,0px))}}
+/* 次要按钮（换一句 / 调整位置等）竖/横屏单行，不挤压左列文案；热区 ≥48dp 由上行规则承担。 */
+body.android .setting-row .secondary{white-space:nowrap;flex-shrink:0}
+
+/* ===== 1.3.3（仅 Windows/网页）：夜间/沉浸视觉改版、诗词位置、夜间省电、设置页精简 ===== */
+/* 信息卡右侧两行（日期/农历/天气）包装：普通态保持原有横排，精简态改为紧凑两栏。 */
+.wf-side{display:flex;align-items:center;gap:15px}
+/* 桌面/网页诗词旁的原生朱印图片：默认隐藏（安卓保持原文字印与旧布局不变）。 */
+.verse-seal{display:none}
+/* 夜间普通信息卡也改为深墨哑光纸张，去掉亮灰毛玻璃与重阴影。 */
+body:not(.android).night .weather-float{
+  background:radial-gradient(120% 90% at 20% 0%,rgba(52,78,66,.55) 0%,rgba(27,44,38,0) 58%),linear-gradient(178deg,#1b2c26 0%,#15251f 100%);
+  border-color:rgba(226,208,172,.24);
+  box-shadow:0 14px 38px rgba(0,0,0,.40),0 2px 6px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,247,228,.06);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  border-radius:10px;color:#f1e7d2;
+}
+body:not(.android).night #clock{color:#f6ecd6}
+body:not(.android).night #calendar,body:not(.android).night #lunar{color:rgba(236,224,198,.86)}
+body:not(.android).night #solar-term{color:rgba(236,224,198,.68)}
+body:not(.android).night #temperature{color:#f3e8d0}
+body:not(.android).night #weather-symbol{color:#ead9ad}
+body:not(.android).night .wf-foot{color:rgba(236,224,198,.8);border-top-color:rgba(226,208,172,.16)}
+body:not(.android).night .wf-verse{color:rgba(240,230,210,.86)}
+body:not(.android).night .daily-quote{color:rgba(236,224,198,.8);border-top-color:rgba(226,208,172,.16)}
+body:not(.android).night .daily-quote:hover{color:#f6ecd6}
+body:not(.android).night .wf-gear{color:#e7d9bd}
+body:not(.android).night .wf-gear:hover{background:rgba(255,246,224,.08)}
+
+/* 沉浸（zen）/ 桌面壁纸（wallpaper）精简形态：横向紧凑两栏，只留时间、日期/农历、天气温度。 */
+body:not(.android).zen .weather-float:not([hidden]),
+body:not(.android).wallpaper .weather-float:not([hidden]){
+  display:flex!important;flex-direction:column;gap:0;
+  width:max-content;max-width:calc(100vw - 40px);
+  padding:20px 32px 19px;border-radius:10px;
+  background:linear-gradient(178deg,#f7f1e2 0%,#efe6d2 100%);
+  border:1px solid rgba(93,74,46,.26);
+  box-shadow:0 10px 28px rgba(36,48,40,.18),inset 0 1px 0 rgba(255,255,255,.35);
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  color:#2f3f35;
+}
+body:not(.android).zen .weather-float .wf-main,
+body:not(.android).wallpaper .weather-float .wf-main{
+  display:grid;grid-template-columns:auto auto;align-items:center;column-gap:15px;row-gap:0;gap:0 15px;
+}
+body:not(.android).zen .weather-float .wf-side,
+body:not(.android).wallpaper .weather-float .wf-side{
+  display:flex;flex-direction:column;align-items:flex-start;gap:5px;
+  padding-left:15px;border-left:1px solid rgba(93,74,46,.22);
+}
+body:not(.android).zen .weather-float .wf-dates,
+body:not(.android).wallpaper .weather-float .wf-dates{display:flex;flex-direction:column;gap:2px;min-width:0}
+body:not(.android).zen .weather-float .wf-gear,
+body:not(.android).zen .weather-float #solar-term,
+body:not(.android).zen .weather-float .daily-quote,
+body:not(.android).zen .weather-float .wf-foot,
+body:not(.android).wallpaper .weather-float .wf-gear,
+body:not(.android).wallpaper .weather-float #solar-term,
+body:not(.android).wallpaper .weather-float .daily-quote,
+body:not(.android).wallpaper .weather-float .wf-foot{display:none!important}
+body:not(.android).zen .weather-float #clock,
+body:not(.android).wallpaper .weather-float #clock{
+  font-family:var(--brand-font);font-size:34px;font-weight:400;letter-spacing:1px;line-height:1;
+  color:#2d4036;white-space:nowrap;
+}
+body:not(.android).zen .weather-float #calendar,
+body:not(.android).wallpaper .weather-float #calendar{font-size:14px;line-height:1.2;letter-spacing:1.2px;color:#43564a;white-space:nowrap}
+body:not(.android).zen .weather-float #lunar,
+body:not(.android).wallpaper .weather-float #lunar{font-size:13.5px;line-height:1.2;letter-spacing:1px;color:rgba(67,86,74,.78);white-space:nowrap}
+body:not(.android).zen .weather-float .wf-weather,
+body:not(.android).wallpaper .weather-float .wf-weather{gap:7px;margin-top:1px}
+body:not(.android).zen .weather-float .wf-weather svg,
+body:not(.android).wallpaper .weather-float .wf-weather svg{width:18px;height:18px}
+body:not(.android).zen .weather-float #weather-symbol,
+body:not(.android).wallpaper .weather-float #weather-symbol{display:inline-flex;align-items:center;color:#8a6f45}
+body:not(.android).zen .weather-float #temperature,
+body:not(.android).wallpaper .weather-float #temperature{font-family:"Microsoft YaHei","Segoe UI",sans-serif;font-size:15.5px;font-weight:400;letter-spacing:.2px;color:#2f4338}
+/* 夜间精简卡：深墨绿哑光墨卡（约 #1b2c26 → #15251f），暖米白字与极细暖色描边。 */
+body:not(.android).night.zen .weather-float:not([hidden]),
+body:not(.android).night.wallpaper .weather-float:not([hidden]){
+  background:radial-gradient(120% 90% at 20% 0%,rgba(52,78,66,.55) 0%,rgba(27,44,38,0) 58%),linear-gradient(178deg,#1b2c26 0%,#15251f 100%);
+  border-color:rgba(226,208,172,.24);
+  box-shadow:0 18px 46px rgba(0,0,0,.42),0 2px 6px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,247,228,.07);
+  color:#f1e7d2;
+}
+body:not(.android).night.zen .weather-float .wf-side,
+body:not(.android).night.wallpaper .weather-float .wf-side{border-left-color:rgba(226,208,172,.24)}
+body:not(.android).night.zen .weather-float #clock,
+body:not(.android).night.wallpaper .weather-float #clock{color:#f6ecd6}
+body:not(.android).night.zen .weather-float #calendar,
+body:not(.android).night.wallpaper .weather-float #calendar{color:#ece0c6}
+body:not(.android).night.zen .weather-float #lunar,
+body:not(.android).night.wallpaper .weather-float #lunar{color:rgba(236,224,198,.78)}
+body:not(.android).night.zen .weather-float #temperature,
+body:not(.android).night.wallpaper .weather-float #temperature{color:#f3e8d0}
+body:not(.android).night.zen .weather-float #weather-symbol,
+body:not(.android).night.wallpaper .weather-float #weather-symbol{color:#ead9ad}
+@media(max-width:600px){
+  .wf-side{gap:10px}
+  body:not(.android).zen .weather-float:not([hidden]),
+  body:not(.android).wallpaper .weather-float:not([hidden]){padding:13px 16px 12px;border-radius:9px}
+  body:not(.android).zen .weather-float .wf-main,
+  body:not(.android).wallpaper .weather-float .wf-main{column-gap:10px;gap:0 10px}
+  body:not(.android).zen .weather-float .wf-side,
+  body:not(.android).wallpaper .weather-float .wf-side{padding-left:10px}
+  body:not(.android).zen .weather-float #clock,
+  body:not(.android).wallpaper .weather-float #clock{font-size:28px}
+  body:not(.android).zen .weather-float #calendar,
+  body:not(.android).wallpaper .weather-float #calendar{font-size:12.5px}
+  body:not(.android).zen .weather-float #lunar,
+  body:not(.android).wallpaper .weather-float #lunar{font-size:11.5px}
+  body:not(.android).zen .weather-float #temperature,
+  body:not(.android).wallpaper .weather-float #temperature{font-size:14px}
+}
+
+/* 竖排诗（仅 Windows/网页）：默认右侧安静区；两列等长对齐，原朱印图片居两列中轴线正下方。 */
+body:not(.android) .verse{
+  position:absolute;top:clamp(220px,29.5vh,360px);right:clamp(300px,22vw,456px);left:auto;
+  display:grid;grid-template-columns:auto auto;justify-items:center;align-items:start;
+  column-gap:26px;row-gap:0;gap:0 26px;
+  margin:0;padding:0;color:rgba(246,236,216,.82);
+}
+body:not(.android) .verse>span{
+  writing-mode:vertical-rl;text-orientation:upright;
+  font-family:var(--brand-font);font-size:23px;line-height:1.2;letter-spacing:10px;
+  color:rgba(246,236,216,.82);
+  text-shadow:0 1px 3px rgba(0,0,0,.58),0 0 14px rgba(4,12,14,.38);
+  white-space:nowrap;
+}
+body:not(.android) .verse>span:nth-of-type(1){grid-column:2;grid-row:1}
+body:not(.android) .verse>span:nth-of-type(2){grid-column:1;grid-row:1}
+body:not(.android) .verse i{display:none}
+body:not(.android) .verse .verse-seal{
+  display:block;grid-column:1/-1;grid-row:2;justify-self:center;
+  width:40px;height:40px;margin-top:15px;border-radius:3px;
+  filter:brightness(.88) saturate(.84) contrast(.98);
+  box-shadow:0 3px 10px rgba(0,0,0,.45);
+}
+body:not(.android).zen #verse,
+body:not(.android).wallpaper #verse{display:grid!important;opacity:1!important;pointer-events:none}
+body:not(.android)[data-verse-pos="left"] .verse{left:clamp(170px,12vw,250px);right:auto}
+body:not(.android)[data-verse-pos="hidden"] #verse{display:none!important}
+@media(max-width:900px){
+  body:not(.android) .verse{top:34%;right:calc(22px + var(--safe-right,0px));left:auto}
+  body:not(.android)[data-verse-pos="left"] .verse{left:calc(22px + var(--safe-left,0px));right:auto}
+  body:not(.android) .verse>span{font-size:16px;letter-spacing:8px}
+  body:not(.android) .verse .verse-seal{width:32px;height:32px;margin-top:10px}
+}
+@media(max-width:600px){
+  body:not(.android) .verse{column-gap:11px;gap:0 11px}
+  body:not(.android) .verse>span{font-size:13px;letter-spacing:6px}
+  body:not(.android).zen .verse.long>span,body:not(.android).wallpaper .verse.long>span{font-size:12px;letter-spacing:3px}
+}
+
+/* 沉浸退出按钮（仅 Windows/网页）：深墨小胶囊，清楚可读但克制。 */
+body:not(.android) .zen-exit{
+  display:inline-flex;align-items:center;gap:10px;
+  right:calc(28px + var(--safe-right,0px));bottom:calc(26px + var(--safe-bottom,0px));
+  padding:9px 17px;min-height:40px;border-radius:999px;
+  background:rgba(21,37,31,.82);border:1px solid rgba(226,208,172,.46);
+  color:rgba(245,235,216,.94);
+  font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;font-size:13.5px;letter-spacing:1.4px;
+  box-shadow:0 8px 22px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,247,228,.06);
+  backdrop-filter:none;-webkit-backdrop-filter:none;opacity:.94;
+  transition:opacity .2s,background .2s;
+}
+body:not(.android) .zen-exit[hidden]{display:none}
+body:not(.android) .zen-exit:hover{opacity:1;background:rgba(27,44,38,.92)}
+body:not(.android) .zen-exit kbd{
+  font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:11.5px;margin-left:0;
+  padding:2px 7px;border:1px solid rgba(226,208,172,.4);border-radius:5px;
+  background:rgba(255,247,228,.07);color:rgba(245,235,216,.9);
+}
+
+/* 设置页精简：折叠提示（仅 Windows/网页）。 */
+body:not(.android) .settings-help{margin-top:14px;font-size:11px;color:#879184;line-height:1.8}
+body:not(.android) .settings-help summary{cursor:pointer;color:#5d7259;font-size:11px;letter-spacing:.5px;user-select:none}
+body:not(.android) .settings-help>div{margin-top:8px;padding:10px 12px;background:#edf0e4;border-radius:8px}
+
+
+/* ===== 1.3.4（仅 Windows/网页）：底栏喇叭迷你卡片 + 完整声音浮层 ===== */
+body:not(.android) .sound-dock{display:flex;align-items:center;position:relative}
+body:not(.android) #sound-button.sound-on{color:#4f6652}
+.sound-pop{position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);width:236px;max-width:calc(100vw - 24px);padding:12px 14px 11px;border-radius:12px;border:1px solid rgba(93,74,46,.26);background:linear-gradient(178deg,#f7f2e4 0%,#efe7d5 100%);color:#2f3f35;box-shadow:0 12px 30px rgba(36,48,40,.2),inset 0 1px 0 rgba(255,255,255,.35);backdrop-filter:none;-webkit-backdrop-filter:none;z-index:26;text-align:left;font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif}
+.sound-pop[hidden]{display:none}
+.sound-pop-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:1.5px;color:#5a6b5b;margin-bottom:7px}
+.sound-val{font:11px "Segoe UI","Microsoft YaHei",sans-serif;letter-spacing:.3px;color:inherit;opacity:.78}
+.sound-pop input[type=range],.sound-panel input[type=range]{accent-color:#58715c;height:16px;cursor:pointer}
+.sound-pop input[type=range]{width:100%;margin:0}
+.sound-more{display:block;width:100%;margin-top:10px;padding:6px 10px;border:1px solid rgba(88,113,92,.28);border-radius:8px;background:rgba(88,113,92,.07);color:#4f6652;font-size:11px;letter-spacing:1px;transition:background .2s}
+.sound-more:hover{background:rgba(88,113,92,.14)}
+.sound-panel{position:fixed;right:24px;bottom:96px;z-index:40;width:min(372px,calc(100vw - 24px));max-height:calc(100vh - 120px);overflow:auto;box-sizing:border-box;padding:16px 18px 15px;border-radius:13px;border:1px solid rgba(93,74,46,.26);background:linear-gradient(178deg,#f7f2e4 0%,#efe7d5 100%);color:#2f3f35;box-shadow:0 16px 40px rgba(24,38,30,.26),inset 0 1px 0 rgba(255,255,255,.35);backdrop-filter:none;-webkit-backdrop-filter:none;font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif}
+.sound-panel[hidden]{display:none}
+.sound-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sound-panel-head h2{margin:0;font-size:18px;letter-spacing:3px;font-family:var(--brand-font);font-weight:500;color:#314a3c}
+.sound-close{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:#6f7f6e;font-size:19px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.sound-close:hover{background:rgba(88,113,92,.1);color:#314a3c}
+.sound-panel button:focus-visible,.sound-panel select:focus-visible,.sound-panel input:focus-visible,.sound-pop button:focus-visible,.sound-pop input:focus-visible{outline:2px solid #577363;outline-offset:3px}
+.sound-master{padding:2px 0 12px;border-bottom:1px solid rgba(93,74,46,.16)}
+.sound-master-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#4c5f50;margin-bottom:5px;letter-spacing:.5px}
+.sound-master input[type=range]{width:100%;margin:0}
+.sound-list{display:flex;flex-direction:column}
+.sound-item{padding:10px 0;border-bottom:1px solid rgba(93,74,46,.12)}
+.sound-item:last-child{border-bottom:0;padding-bottom:2px}
+.sound-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sound-name{font-size:12.5px;color:#354b3d;letter-spacing:.6px}
+.sound-panel .sound-switch{appearance:none;-webkit-appearance:none;width:34px;height:20px;border-radius:999px;border:1px solid rgba(88,113,92,.32);background:#d9ddcf;position:relative;cursor:pointer;flex:none;transition:background .2s,border-color .2s;margin:0}
+.sound-panel .sound-switch::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fbf8ed;box-shadow:0 1px 2px rgba(30,45,35,.25);transition:transform .2s}
+.sound-panel .sound-switch:checked{background:#58715c;border-color:#58715c}
+.sound-panel .sound-switch:checked::after{transform:translateX(14px)}
+.sound-extra{display:flex;align-items:center;gap:12px;margin-top:9px}
+.sound-extra[hidden]{display:none}
+.sound-field{display:flex;align-items:center;gap:7px;font-size:11px;color:#6c7b6a;white-space:nowrap;min-width:0}
+.sound-field-grow{flex:1;min-width:0}
+.sound-field select{width:112px;max-width:128px;padding:4px 6px;border:1px solid rgba(93,74,46,.24);border-radius:7px;background:#fbf8ee;color:#34493b;font-size:11px;min-width:0}
+.sound-field input[type=range]{flex:1;min-width:56px;width:100%;margin:0}
+.sound-tip{font-size:10px;color:#8a9483;margin-top:4px;letter-spacing:.3px}
+/* 夜间：深墨哑光，不用毛玻璃 */
+body:not(.android).night .sound-pop,body:not(.android).night .sound-panel{background:linear-gradient(178deg,#1b2c26 0%,#15251f 100%);border-color:rgba(226,208,172,.24);color:#f1e7d2;box-shadow:0 16px 40px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,247,228,.07);color-scheme:dark}
+body:not(.android).night .sound-pop-head,body:not(.android).night .sound-master-head,body:not(.android).night .sound-field,body:not(.android).night .sound-tip{color:rgba(236,224,198,.74)}
+body:not(.android).night .sound-panel-head h2,body:not(.android).night .sound-name{color:#f1e7d2}
+body:not(.android).night .sound-close{color:rgba(236,224,198,.78)}
+body:not(.android).night .sound-close:hover{background:rgba(255,246,224,.08);color:#f6ecd6}
+body:not(.android).night .sound-master,body:not(.android).night .sound-item{border-color:rgba(226,208,172,.14)}
+body:not(.android).night .sound-field select{background:rgba(255,247,228,.06);border-color:rgba(226,208,172,.24);color:#f1e7d2}
+body:not(.android).night .sound-more{background:rgba(255,247,228,.06);border-color:rgba(226,208,172,.26);color:#eadfca}
+body:not(.android).night .sound-more:hover{background:rgba(255,247,228,.12)}
+body:not(.android).night .sound-panel .sound-switch{background:rgba(255,247,228,.12);border-color:rgba(226,208,172,.3)}
+body:not(.android).night .sound-panel .sound-switch:checked{background:#6f8a72;border-color:#839d85}
+body:not(.android).night .sound-panel .sound-switch::after{background:#f5ecd8}
+body:not(.android).night .sound-panel input[type=range],body:not(.android).night .sound-pop input[type=range]{accent-color:#9fbb9f}
+@media(max-width:600px){.sound-panel{right:12px;left:12px;bottom:84px;width:auto;max-height:calc(100vh - 104px)}.sound-pop{width:220px}}
+
+
+/* ===== 1.3.5（仅 Windows/网页）：统一轻墨无模糊弹层遮罩 ===== */
+body:not(.android){--modal-ink-day:rgba(20,38,32,.44);--modal-ink-night:rgba(6,16,13,.58);--modal-backdrop:var(--modal-ink-day)}
+body:not(.android).night{--modal-backdrop:var(--modal-ink-night)}
+body:not(.android) dialog::backdrop,
+body:not(.android) dialog.loop-overlay::backdrop,
+body:not(.android) dialog.sound-panel::backdrop{background:var(--modal-backdrop)!important;background-color:var(--modal-backdrop)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* 声音完整浮层改为原生 dialog：与池塘设置/锦鲤/四时共用同一原生遮罩、点外部/Esc/关闭按钮开合行为，保留右下紧凑卡片位置。 */
+body:not(.android) dialog.sound-panel{position:fixed;inset:auto 24px 96px auto;margin:0;width:min(372px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100vh - 120px);padding:16px 18px 15px;border:1px solid rgba(93,74,46,.26);border-radius:13px;background:linear-gradient(178deg,#f7f2e4 0%,#efe7d5 100%);color:#2f3f35;box-shadow:0 16px 40px rgba(24,38,30,.26),inset 0 1px 0 rgba(255,255,255,.35);overflow:auto;box-sizing:border-box;backdrop-filter:none;-webkit-backdrop-filter:none}
+body:not(.android).night dialog.sound-panel{background:linear-gradient(178deg,#1b2c26 0%,#15251f 100%);border-color:rgba(226,208,172,.24);color:#f1e7d2;box-shadow:0 16px 40px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,247,228,.07);color-scheme:dark}
+@media(max-width:600px){body:not(.android) dialog.sound-panel{inset:auto 12px 84px 12px;margin:0;width:auto;max-height:calc(100vh - 104px)}}
+
+/* ===== 1.3.6（仅 Windows/网页）：恢复设置页引导句、移除设置页冗余全屏入口后的行布局 ===== */
+body:not(.android) .settings-lead{font-size:12px;line-height:1.7;letter-spacing:.5px;color:#5f705d;margin:0 0 16px;white-space:nowrap}
+body:not(.android) .form-actions.form-actions-note{justify-content:flex-start;gap:0;margin:16px 0 4px}
+@media(max-width:360px){body:not(.android) .settings-lead{font-size:11px;letter-spacing:.2px}}
+/* 1.3.6/1.3.7/1.3.8 桌面互动按钮（落花独立技能；水中捞月已并入撩拨点月，不再占按钮位）：安卓完全隐藏，通用 hidden 不占位。 */
+body:not(.android) .dock-button[hidden]{display:none!important}
+.android .dock-action{display:none!important}
+body:not(.android) .dock-label-short{display:none}
+/* 1.3.7 投喂↔撩拨单按钮：文字与图标同步变化，固定最小宽度避免切换抖动；仅当前技能高亮。 */
+body:not(.android) .dock-skill{min-width:74px;justify-content:center}
+body:not(.android) .dock-button.dock-action.active{background:#58715c;color:#fffef1;box-shadow:0 3px 8px #44584020}
+/* 1.3.6 紧凑时间卡对齐：左栏固定 94px，左内边距=栏间距=24px，使时间在「卡片左缘→竖分隔线」内水平居中；
+   每位数字固定 0.588em 居中排布，时间宽度/墨迹中心不随 12:01、00:00、23:59 等文本变化而偏移；
+   行盒居中后再按字形墨迹实测上移 1.5px，视觉垂直居中；右栏与分隔线距卡片右缘同为 24px，整体紧凑平衡。 */
+body:not(.android).zen .weather-float:not([hidden]),
+body:not(.android).wallpaper .weather-float:not([hidden]){padding:20px 24px 19px 23px}
+body:not(.android).zen .weather-float .wf-main,
+body:not(.android).wallpaper .weather-float .wf-main{grid-template-columns:94px auto;column-gap:24px;gap:0 24px}
+body:not(.android).zen .weather-float .wf-side,
+body:not(.android).wallpaper .weather-float .wf-side{padding-left:24px}
+body:not(.android).zen .weather-float #clock,
+body:not(.android).wallpaper .weather-float #clock{width:100%;justify-content:center;transform:translateY(-1.5px)}
+body:not(.android).zen .weather-float #clock .fc-d,
+body:not(.android).wallpaper .weather-float #clock .fc-d{width:.588em;flex:0 0 .588em;text-align:center}
+body:not(.android).zen .weather-float #clock .fc-sep,
+body:not(.android).wallpaper .weather-float #clock .fc-sep{width:.357em;flex:0 0 .357em;text-align:center}
+@media(max-width:600px){
+  body:not(.android) .dock-button.dock-action{padding:11px 7px}
+  body:not(.android) .dock-skill{min-width:58px}
+  body:not(.android) .dock-action .dock-label-full{display:none}
+  body:not(.android) .dock-action .dock-label-short{display:inline}
+  body:not(.android).zen .weather-float:not([hidden]),
+  body:not(.android).wallpaper .weather-float:not([hidden]){padding:13px 16px 12px 15px}
+  body:not(.android).zen .weather-float .wf-main,
+  body:not(.android).wallpaper .weather-float .wf-main{grid-template-columns:78px auto;column-gap:16px;gap:0 16px}
+  body:not(.android).zen .weather-float .wf-side,
+  body:not(.android).wallpaper .weather-float .wf-side{padding-left:16px}
+  body:not(.android).zen .weather-float #clock,
+  body:not(.android).wallpaper .weather-float #clock{font-size:28px;transform:translateY(-1.2px)}
+}
+@media(max-width:380px){body:not(.android) .dock-action .dock-label-short{display:none}}
