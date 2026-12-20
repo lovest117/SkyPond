@@ -1,7 +1,7 @@
 // 半亩方塘 · 安卓锁屏静态壁纸设置（B 方案）。
 // 预设图来自 APK assets/assets/lockscreen/（构建脚本白名单拷入），相册图来自 ACTION_PICK 的 content URI（不申请读媒体权限）。
 // 解码先 inSampleSize 缩放、再按屏幕比例居中裁剪并缩放到物理屏尺寸，避免大图 OOM；最后 WallpaperManager FLAG_LOCK 只改锁屏。
-package com.skypond.koipond;
+package panda.skypond.app;
 
 import android.app.WallpaperManager;
 import android.content.ContentValues;

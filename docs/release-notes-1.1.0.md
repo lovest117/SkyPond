@@ -1,3 +1,5 @@
+> 历史说明：本文提到的 Android 包名 `com.skypond.koipond` 仅适用于当时版本；自 Android 1.3.4 起发布包名统一为 `panda.skypond.app`。
+
 # 半亩方塘 v1.1.0
 
 改名后的第一个完整版本：应用、安装包、仓库与文档统一为「半亩方塘 / SkyPond」。

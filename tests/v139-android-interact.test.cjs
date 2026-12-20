@@ -150,7 +150,7 @@ test('code21 修复：声音下拉不裁字；面板重开回顶；toast 避让�
   // 次要按钮（换一句/调整位置等）竖/横屏单行，不挤压左列文案。
   assert.ok(css.includes('body.android .setting-row .secondary{white-space:nowrap;flex-shrink:0}'), '安卓设置次要按钮单行，不换行挤压文案');
   // 发版前必办：PondWeb.java 不得再开 WebView 远程调试，源码无调试开关残留。
-  const pondWeb = fs.readFileSync(path.join(root, 'android/java/com/skypond/koipond/PondWeb.java'), 'utf8');
+  const pondWeb = fs.readFileSync(path.join(root, 'android/java/panda/skypond/app/PondWeb.java'), 'utf8');
   assert.ok(!pondWeb.includes('setWebContentsDebuggingEnabled(true)'), '最终包不得开启 WebContents 远程调试');
   assert.ok(!/TODO\(发版前移除\)/.test(pondWeb), '调试开关 TODO 注释已随开关一并移除');
 });

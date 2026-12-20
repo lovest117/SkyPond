@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const pondWeb = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'PondWeb.java'), 'utf8');
+const pondWeb = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'PondWeb.java'), 'utf8');
 
 // app.js 是浏览器脚本（顶层即访问 document），不能直接 require；这里按既有 ui.test.cjs 的做法，
 // 只把「安卓时间卡布局」纯函数区（标记注释之间、不碰 DOM）抽出来放进 VM 跑。
@@ -253,8 +253,8 @@ test('挖孔避让纯函数：相交判定 + 避左/避右/放不下下推 + 最
 });
 
 test('挖孔原生注入守卫：App 与壁纸两路径都取 getBoundingRects 并注入同一组 CSS 变量', () => {
-  const main = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'MainActivity.java'), 'utf8');
-  const wall = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'PondWallpaperService.java'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'MainActivity.java'), 'utf8');
+  const wall = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'PondWallpaperService.java'), 'utf8');
   // 共享助手：变量名清单 --cutout-count 与 --cutout-i-x/y/w/h，坐标经 density 换算、offset 校正。
   assert.ok(/--cutout-count/.test(pondWeb), 'PondWeb 应注入 --cutout-count');
   for (const k of ['x', 'y', 'w', 'h']) {

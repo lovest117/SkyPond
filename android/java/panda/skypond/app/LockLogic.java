@@ -1,6 +1,6 @@
 // 半亩方塘 · 锁屏静态壁纸 / 10 秒循环视频的纯逻辑（不依赖 Android Framework，可在 JVM 上单测）。
 // 与 app.js 里的 lockCrop / lockPresetAsset / loopFileName / loopFps / LOOP_SECONDS 保持同构，改动需两边同步。
-package com.skypond.koipond;
+package panda.skypond.app;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;

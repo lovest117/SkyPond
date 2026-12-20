@@ -2,7 +2,7 @@
 // 前台服务（foregroundServiceType=mediaProjection）：先 startForeground（带 mediaProjection 类型）再 getMediaProjection
 // （targetSdk=34 顺序反了会 SecurityException）；MediaRecorder 录 H264 无声 MP4 到 Movies/SkyPond，录满 10 秒自动停。
 // 任何取消 / 异常都删除半截文件、停服务并经 listener 回页面 toast，绝不崩、绝不留半截文件。
-package com.skypond.koipond;
+package panda.skypond.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -36,7 +36,7 @@ public class LoopRecordService extends Service {
     static final String EXTRA_RESULT_DATA = "resultData";
     static final String EXTRA_FPS = "fps";
     /** 第二阶段动作：网页顶部胶囊 3 秒淡出后发来，此时才真正 start MediaRecorder。 */
-    static final String ACTION_BEGIN = "com.skypond.koipond.loop.BEGIN";
+    static final String ACTION_BEGIN = "panda.skypond.app.loop.BEGIN";
     private static final String CHANNEL = "skypond_loop";
     private static final int NOTIF_ID = 20261215;
     private static final String TAG = "SkyPondLoop";

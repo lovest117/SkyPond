@@ -506,7 +506,7 @@
 #### EN-01 安卓壁纸失败兜底引用不存在的 `assets/pond.jpg`，安全网失效
 - **严重级别**：P1 ｜ **类别**：发布风险 / 健壮性 ｜ **证据类型**：已验证事实
 - **证据**：
-  - `android/java/com/skypond/koipond/PondWallpaperService.java:180`：`try (InputStream in = getAssets().open("assets/pond.jpg")) { pond = BitmapFactory.decodeStream(in); } catch (Exception e) { return; }`
+  - `android/java/panda/skypond/app/PondWallpaperService.java:180`：`try (InputStream in = getAssets().open("assets/pond.jpg")) { pond = BitmapFactory.decodeStream(in); } catch (Exception e) { return; }`
   - `assets/` 实测无 `pond.jpg`：仅有 `pond.webp`、`pond.png` 与四季 webp（`Test-Path assets/pond.jpg` = False）
   - `scripts/build-android-linux.sh:22–23` 安卓打包白名单只拷贝 `pond.webp pond-spring/summer/autumn/winter.webp` 与 `pond-data.js`，无任何 jpg 拷贝/转换；构建前 `rm -rf assets`
   - `assets/ARTWORK.md:4` 仍写「运行时使用压缩后的 `assets/pond.jpg`…」，说明 jpg 为旧方案、Java 兜底未同步

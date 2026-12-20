@@ -40,7 +40,7 @@ rm -rf build && mkdir -p build/gen build/classes build/dex
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/unsigned.apk -I "$AJ" --manifest AndroidManifest.xml -A assets build/res.zip \
   --min-sdk-version 24 --target-sdk-version 34 --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
-javac --release 11 -Xlint:all -Xlint:-options -classpath "$AJ" -d build/classes java/com/skypond/koipond/*.java
+javac --release 11 -Xlint:all -Xlint:-options -classpath "$AJ" -d build/classes java/panda/skypond/app/*.java
 "$BT/d8" --release --lib "$AJ" --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && zip -q -X ../unsigned.apk classes.dex)
 "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk

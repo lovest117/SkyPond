@@ -8,8 +8,8 @@ const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const core = fs.readFileSync(path.join(root, 'core.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-const main = fs.readFileSync(path.join(root, 'android', 'java', 'com/skypond/koipond/MainActivity.java'), 'utf8');
-const pondWeb = fs.readFileSync(path.join(root, 'android', 'java', 'com/skypond/koipond/PondWeb.java'), 'utf8');
+const main = fs.readFileSync(path.join(root, 'android', 'java', 'panda/skypond/app/MainActivity.java'), 'utf8');
+const pondWeb = fs.readFileSync(path.join(root, 'android', 'java', 'panda/skypond/app/PondWeb.java'), 'utf8');
 const { sanitizeSave, normalizeInteract } = require('../core.js');
 
 // 抽取 app.js 纯函数区（不碰 DOM）放 VM 跑。
@@ -170,16 +170,17 @@ test('第十一轮：vivo 应用范围提示文案 + 锁屏动态壁纸状态行
   assert.ok(css.includes('.wp-status[hidden]'), 'style.css 应保证 hidden 的状态行不显示');
 });
 
-test('1.3.3 版本号：version.json / package.json / csproj / app.manifest 一致（Windows 1.3.8 不动；Android 1.3.3/21）', () => {
+test('版本号：version.json / package.json / csproj / app.manifest 一致（Windows 1.3.9；Android 1.3.4/22；包名 panda.skypond.app）', () => {
   const v = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));
-  assert.equal(v.version, '1.3.8');
-  assert.equal(v.android.versionName, '1.3.3', 'Android 版本名保持 1.3.3');
-  assert.equal(v.android.versionCode, 21, 'Android versionCode 每版递增 1：20 → 21');
-  assert.equal(v.windows.fileVersion, '1.3.8.0');
-  assert.equal(v.windows.manifestVersion, '1.3.8.0');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '1.3.8');
-  assert.ok(fs.readFileSync(path.join(root, 'native/windows/SkyPond.csproj'), 'utf8').includes('<Version>1.3.8</Version>'));
-  assert.ok(fs.readFileSync(path.join(root, 'native/windows/app.manifest'), 'utf8').includes('version="1.3.8.0"'));
+  assert.equal(v.version, '1.3.9');
+  assert.equal(v.android.versionName, '1.3.4', 'Android 版本名 1.3.4');
+  assert.equal(v.android.versionCode, 22, 'Android versionCode 每版递增 1：21 → 22');
+  assert.equal(v.android.package, 'panda.skypond.app');
+  assert.equal(v.windows.fileVersion, '1.3.9.0');
+  assert.equal(v.windows.manifestVersion, '1.3.9.0');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '1.3.9');
+  assert.ok(fs.readFileSync(path.join(root, 'native/windows/SkyPond.csproj'), 'utf8').includes('<Version>1.3.9</Version>'));
+  assert.ok(fs.readFileSync(path.join(root, 'native/windows/app.manifest'), 'utf8').includes('version="1.3.9.0"'));
 });
 
 

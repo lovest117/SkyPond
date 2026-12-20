@@ -108,9 +108,9 @@ gh auth login              # 首次使用时登录
 ./scripts/build-android-linux.sh
 ```
 
-生成 `android/build/SkyPond-<版本>-Android.apk` 并复制到 `dist/`（版本名与 versionCode 取自 `version.json`）。脚本每次都从当前网页源码重新拷贝资源，并沿用同一把签名密钥，新版本可直接覆盖安装，池塘里的锦鲤和设置都会保留。
+生成 `android/build/SkyPond-<版本>-Android.apk` 并复制到 `dist/`（版本名、versionCode 与包名取自 `version.json`）。脚本每次都从当前网页源码重新拷贝资源，并沿用同一把签名密钥；同一包名（`panda.skypond.app`）的新版本可直接覆盖安装，池塘里的锦鲤和设置都会保留。旧包名 `com.skypond.koipond` 与 `panda.skypond.app` 是不同应用，需先卸载旧版再安装新版，数据不自动迁移。
 
-**命名与资源现状**：Android 原生壳已完成品牌改名，包名 `com.skypond.koipond`、应用名「半亩方塘」，签名密钥 CN=SkyPond；构建脚本会把 `pond.webp` 与春、夏、秋、冬四张四季背景图一并打包，Android 版可正常切换四季图片。
+**命名与资源现状**：Android 原生壳已完成品牌改名，自 Android 1.3.4 / versionCode 22 起包名为 `panda.skypond.app`（版本真源 `version.json` 的 `android.package`，`node scripts/version.mjs check` 会校验 Manifest / Java / 壁纸入口 / 构建脚本一致），应用名「半亩方塘」，签名密钥 CN=SkyPond；旧包名 `com.skypond.koipond` 仅存在于历史版本，无法覆盖升级到新包名（数据不自动迁移）。构建脚本会把 `pond.webp` 与春、夏、秋、冬四张四季背景图一并打包，Android 版可正常切换四季图片。
 
 这是**手机桌面的动态壁纸**：池塘就在主屏幕（及系统允许时的锁屏）背景里游动，应用图标和小部件浮在水面上。
 

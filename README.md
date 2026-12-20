@@ -8,7 +8,7 @@
 闲来轻点水面，鱼群便摇头摆尾，来赴你一面之约。<br>
 Windows · Android 动态壁纸，亦可在浏览器与 Wallpaper Engine 中赏玩。</p>
 
-<p align="center"><a href="https://github.com/lovest117/SkyPond/releases/tag/v1.3.2"><b>⬇ 下载 v1.3.2</b></a></p>
+<p align="center"><a href="https://github.com/lovest117/SkyPond/releases/tag/v1.3.9"><b>⬇ 下载 v1.3.9</b></a></p>
 
 ![晴空池塘](docs/screenshots/hero-sunny-v132.jpg)
 
@@ -54,13 +54,13 @@ Windows · Android 动态壁纸，亦可在浏览器与 Wallpaper Engine 中赏�
 
 ## 下载与安装
 
-在 [Releases v1.3.2](https://github.com/lovest117/SkyPond/releases/tag/v1.3.2) 获取对应平台的文件（当前版本 **1.3.2**）：
+在 [Releases v1.3.9](https://github.com/lovest117/SkyPond/releases/tag/v1.3.9) 获取对应平台的文件（Windows / 网页 **1.3.9**，Android **1.3.4**）：
 
 | 平台 | 获取方式 | 安装 |
 | --- | --- | --- |
-| Windows 10 / 11 | `SkyPond-1.3.2-Windows.zip` | 解压整个文件夹，双击 `SkyPond.exe`；通知区域锦鲤图标控制 |
-| Android 7.0+ | `SkyPond-1.3.2-Android.apk` | 传到手机安装，允许「安装未知来源应用」，点开图标按提示「设置壁纸」；正式 Release 使用 CI 签名，若此前装过旧测试包或 1.3.0 旧签名包，请先卸载再安装（会清空本地池塘数据） |
-| 浏览器 / Wallpaper Engine | `SkyPond-1.3.2-Web.zip` | 解压后打开 `index.html`；Wallpaper Engine 导入含 `project.json` 的目录 |
+| Windows 10 / 11 | `SkyPond-1.3.9-Windows.zip` | 解压整个文件夹，双击 `SkyPond.exe`；通知区域锦鲤图标控制 |
+| Android 7.0+ | `SkyPond-1.3.4-Android.apk` | 传到手机安装，允许「安装未知来源应用」，点开图标按提示「设置壁纸」。**1.3.4 起包名改为 `panda.skypond.app`**：旧包名 `com.skypond.koipond`（含 1.3.3 及更早版本）无法覆盖升级，需先备份/检查旧测试数据，再卸载旧版安装新版；数据不自动迁移。正式 Release 使用 CI 独立测试签名（每次随机，新旧签名不同也需先卸载旧版再装） |
+| 浏览器 / Wallpaper Engine | `SkyPond-1.3.9-Web.zip` | 解压后打开 `index.html`；Wallpaper Engine 导入含 `project.json` 的目录 |
 | 在线站点 | [skypond.pages.dev](https://skypond.pages.dev/) | 打开即玩，支持“添加到主屏幕”，第二次打开可离线显示 |
 
 Windows 首次运行若提示“已保护你的电脑”，点“更多信息 → 仍要运行”——那是 Windows 对未签名程序的正常提示。包内附 `README.txt`（三步装好）、`常见问题解决方案.md`（配图排障）与 `一键修复权限.bat`，不熟电脑也能照着装好。想先核验文件，用 Release 里的 `SHA256SUMS.txt`。

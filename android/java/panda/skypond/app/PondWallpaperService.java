@@ -7,7 +7,7 @@
 // Letting the virtual display write straight into the wallpaper's surface works on stock Android but leaves it black on
 // some manufacturers' systems. If no frame ever arrives (or the window cannot be shown), the wallpaper shows the pond
 // painting instead of black, and says why in the app's settings.
-package com.skypond.koipond;
+package panda.skypond.app;
 
 import android.app.Presentation;
 import android.app.WallpaperManager;

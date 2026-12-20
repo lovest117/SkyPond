@@ -7,7 +7,7 @@ const vm = require('vm');
 const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const lockLogicJava = fs.readFileSync(
-  path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'LockLogic.java'), 'utf8');
+  path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'LockLogic.java'), 'utf8');
 
 // 与 clock-position.test.cjs 同一做法：只抽取「安卓时间卡布局：纯函数区」（内含本轮锁屏/视频纯函数）进 VM。
 function loadHelpers() {
@@ -111,7 +111,7 @@ test('双端同构守卫：Java LockLogic 与 JS 同口径（10 秒、两档文�
   assert.match(lockLogicJava, /yyyyMMdd-HHmmss/, 'Java 文件名时间戳格式一致');
   assert.match(lockLogicJava, /"high"\.equals\(quality\)\s*\?\s*60\s*:\s*30/, 'Java fps 映射一致');
   // 录制服务必须先 startForeground 再 getMediaProjection（targetSdk34 顺序红线）。
-  const svc = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'LoopRecordService.java'), 'utf8');
+  const svc = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'LoopRecordService.java'), 'utf8');
   const iFg = svc.indexOf('startForegroundCompat(');
   const iProj = svc.indexOf('getMediaProjection(');
   assert.ok(iFg >= 0 && iProj >= 0 && iFg < iProj, '必须先 startForegroundCompat 再 getMediaProjection');
@@ -145,7 +145,7 @@ test('BUG-1/BUG-4/录制两阶段：Java 与 JS 同构，关键顺序与桥存�
   assert.match(lockLogicJava, /sysIdBefore\s*!=\s*sysIdAfter/, 'Java id 变化信号');
   assert.match(lockLogicJava, /liveBefore\s*&&\s*!liveAfter/, 'Java 动态→静态信号');
 
-  const lockWall = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'LockWallpaper.java'), 'utf8');
+  const lockWall = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'LockWallpaper.java'), 'utf8');
   assert.match(lockWall, /FLAG_LOCK/, '仍以 FLAG_LOCK 设锁屏');
   assert.match(lockWall, /safeWallpaperId\(wm, WallpaperManager\.FLAG_SYSTEM\)/, '设前/后复查系统壁纸 id（经 safeWallpaperId 兜底）');
   assert.match(lockWall, /wm\.getWallpaperId\(which\)/, '底层调用 WallpaperManager.getWallpaperId');
@@ -153,7 +153,7 @@ test('BUG-1/BUG-4/录制两阶段：Java 与 JS 同构，关键顺序与桥存�
   assert.match(lockWall, /setBitmap\(snapshot/, '原静态用快照 setBitmap(FLAG_SYSTEM) 自动还原');
   assert.match(lockWall, /needLiveRestore/, '原动态返回 needLiveRestore 供网页改按钮文案');
 
-  const pw = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'PondWeb.java'), 'utf8');
+  const pw = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'PondWeb.java'), 'utf8');
   // BUG-4：在 openLockWallpaperSettings 方法体内断言回退顺序（避开 javadoc 注释里的同名文字）。
   const sig = pw.indexOf('public void openLockWallpaperSettings()');
   const body = pw.slice(sig, sig + 1800);
@@ -164,11 +164,11 @@ test('BUG-1/BUG-4/录制两阶段：Java 与 JS 同构，关键顺序与桥存�
   assert.ok(iLive < iSet && iSet < iHome, 'BUG-4 顺序必须是 动态壁纸选择器→ACTION_SET_WALLPAPER→系统设置首页');
   assert.match(pw, /beginLoopRecording/, 'JS 桥必须暴露 beginLoopRecording');
 
-  const svc = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'LoopRecordService.java'), 'utf8');
+  const svc = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'LoopRecordService.java'), 'utf8');
   assert.match(svc, /ACTION_BEGIN/, '服务必须有 ACTION_BEGIN 第二阶段动作');
   assert.match(svc, /onLoopArmed/, '服务必须有 onLoopArmed 武装就绪回调');
   assert.match(svc, /private void beginRecording\(\)/, 'beginRecording 才真正 start MediaRecorder');
-  const main = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'MainActivity.java'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'MainActivity.java'), 'utf8');
   assert.match(main, /__pondLoopArmed/, 'MainActivity 必须把 armed 转发给网页');
   assert.match(main, /enterRecordingImmersive/, '录制期必须进入真沉浸');
   assert.match(main, /WindowInsets\.Type\.systemBars\(\)/, 'API30+ 用 WindowInsetsController 隐藏系统栏');
@@ -362,7 +362,7 @@ test('锁屏兜底：Java LockLogic 同构 + LockWallpaper 先判动态/再核�
   assert.match(lockLogicJava, /lockIdAfter\s*==\s*lockIdBefore/, 'id 未变必须判假成功');
   assert.match(lockLogicJava, /skypond-lockscreen-/, 'Java 文件名前缀必须一致');
 
-  const lockWall = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'LockWallpaper.java'), 'utf8');
+  const lockWall = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'LockWallpaper.java'), 'utf8');
   // liveBefore 分支必须在 setBitmap 调用之前（不白调）。
   const iLiveBranch = lockWall.indexOf('if (liveBefore) {');
   const iSet = lockWall.indexOf('wm.setBitmap(lockBmp, null, true, WallpaperManager.FLAG_LOCK)');
@@ -377,17 +377,17 @@ test('锁屏兜底：Java LockLogic 同构 + LockWallpaper 先判动态/再核�
   assert.match(lockWall, /RELATIVE_PATH,\s*Environment\.DIRECTORY_PICTURES\s*\+\s*"\/SkyPond"/, '必须写入 Pictures/SkyPond');
   assert.ok(!/Result\.success\("锁屏壁纸已设置"\)[\s\S]{0,80}lockIdAfter\s*==\s*lockIdBefore/.test(lockWall), 'id 未变时绝不能落 success 文案');
 
-  const main = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'MainActivity.java'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'MainActivity.java'), 'utf8');
   assert.match(main, /launchSystemWallpaperForUri/, 'MainActivity 必须有系统壁纸页入口');
   const iCrop = main.indexOf('getCropAndSetWallpaperIntent');
   const iAttach = main.indexOf('Intent.ACTION_ATTACH_DATA');
   assert.ok(iCrop > 0 && iAttach > iCrop, '回退顺序必须 getCropAndSetWallpaperIntent → ACTION_ATTACH_DATA');
-  const pw = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'PondWeb.java'), 'utf8');
+  const pw = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'PondWeb.java'), 'utf8');
   assert.match(pw, /r\.manual\s*&&\s*r\.imageUri\s*!=\s*null/, 'PondWeb 必须在 manual 且存成功时拉起系统壁纸页');
 });
 
 test('锁屏结果文案：必须提示「桌面被一并改静态时，到手机动态壁纸→设为壁纸→选桌面恢复」', () => {
-  const lockWall = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'LockWallpaper.java'), 'utf8');
+  const lockWall = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'LockWallpaper.java'), 'utf8');
   // vivo 实测：相册「设为锁屏」流程会把桌面一起改成静态；「手机动态壁纸 → 设为壁纸」预览页选范围「桌面」可恢复动态且锁屏保持静态。
   assert.match(lockWall, /HINT_DESKTOP_LIVE\s*=\s*"如果桌面被系统一并改成静态，请在「手机动态壁纸」里点「设为壁纸」/, 'Java 必须有桌面恢复指引常量');
   assert.match(lockWall, /Result\.success\("锁屏壁纸已设置。" \+ HINT_DESKTOP_LIVE\)/, '成功提示必须带桌面恢复指引');
@@ -399,7 +399,7 @@ test('锁屏结果文案：必须提示「桌面被一并改静态时，到手�
 });
 
 test('录屏授权：Android 14+ 必须用 default-display 配置关掉「单个应用」共享（vivo 选择器回来 RESULT_CANCELED）', () => {
-  const main = fs.readFileSync(path.join(root, 'android', 'java', 'com', 'skypond', 'koipond', 'MainActivity.java'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'android', 'java', 'panda', 'skypond', 'app', 'MainActivity.java'), 'utf8');
   assert.match(main, /MediaProjectionConfig\.createConfigForDefaultDisplay\(\)/, 'SDK34+ 必须传 default-display 配置');
   assert.match(main, /Build\.VERSION\.SDK_INT\s*>=\s*34/, '必须按 SDK 版本分支');
   assert.match(main, /mpm\.createScreenCaptureIntent\(android\.media\.projection\.MediaProjectionConfig/, 'SDK34+ 走带配置的 createScreenCaptureIntent');

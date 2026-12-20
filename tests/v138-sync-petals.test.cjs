@@ -226,7 +226,7 @@ test('1.3.8 文案与 UI 统一「落花」：按钮/aria/title/提示两窗口�
   // 两处窗口 DOM/UI 都由同一个 syncInteractUI/desktopSkillView 驱动
   assert.ok(app.includes('function syncInteractUI(){') && app.includes('const v=desktopSkillView(desktopSkill,toggleSkill);'));
   // 安卓源码未动（不含落花/技能同步实现）
-  const main = read('android/java/com/skypond/koipond/MainActivity.java');
+  const main = read('android/java/panda/skypond/app/MainActivity.java');
   assert.ok(!main.includes('desktopSkill') && !main.includes('落花') && !main.includes('toggleSkill'), 'Android 源码不接入桌面技能模型');
   assert.ok(app.includes("if(androidHost)feedMode=interact==='feed'"), 'Android feedMode 仍由 interact 驱动（三态：feed 才是投喂）');
 });

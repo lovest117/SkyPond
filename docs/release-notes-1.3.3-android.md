@@ -1,3 +1,5 @@
+> 历史说明：本文对应 Android 1.3.3 / versionCode 21，当时包名为 `com.skypond.koipond`。自 Android 1.3.4 / versionCode 22 起发布包名统一为 `panda.skypond.app`，旧包名不再作为新发布包名，无法覆盖升级（数据不自动迁移）。
+
 # 半亩方塘 Android 1.3.3（versionCode 21）更新说明
 
 > 范围：Android 端 **1.3.3（versionCode 21）**，随 v1.3.8 Release 一并分发；Windows / 网页 1.3.8 行为与文件不变。本包使用独立测试签名（CI 每次随机生成，覆盖旧签名安装包前需先卸载旧版），最新安装包已同步上传网盘。

@@ -1,11 +1,12 @@
 {
-  "version": "1.3.8",
+  "version": "1.3.9",
   "android": {
-    "versionName": "1.3.3",
-    "versionCode": 21
+    "versionName": "1.3.4",
+    "versionCode": 22,
+    "package": "panda.skypond.app"
   },
   "windows": {
-    "fileVersion": "1.3.8.0",
-    "manifestVersion": "1.3.8.0"
+    "fileVersion": "1.3.9.0",
+    "manifestVersion": "1.3.9.0"
   }
 }

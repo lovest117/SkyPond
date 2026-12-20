@@ -1,7 +1,7 @@
 'use strict';
 // 只缓存池塘本身（同源静态资源）。天气接口和第三方请求一律不缓存。
 // 每次发版递增 V：生成新缓存名，activate 时自动清掉旧缓存，确保网页版不被旧文件卡住。
-const V = '136';
+const V = '137';
 const CACHE = 'skypond-shell-v' + V;
 const CORE = [
   '/', '/index.html',

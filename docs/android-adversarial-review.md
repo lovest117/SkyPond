@@ -1,5 +1,8 @@
 # SkyPond（半亩方塘）Android 端对抗性审查与整改报告（Android 1.3.3 / versionCode 21）
 
+> 历史审查说明：本文对应 Android 1.3.3 / versionCode 21（旧包名 `com.skypond.koipond`）；自 Android 1.3.4 / versionCode 22 起发布包名统一为 `panda.skypond.app`，旧包名无法覆盖升级。
+
+
 > 审查日期：2026-12-19（code18 取证 → 整改 → code19 复核 → code20 复核 → code21 最终包真机闭环）
 > 审查对象：`D:\Apps\SkyPond-src` 工作树（审查时未 commit / 未 push / 未打 tag / 未 Release / 未传网盘；Windows 1.3.8 live、staging、正式图标与 v138 验收文件未改动）
 > 真机：vivo V2309A（PD2309），Android 15 / SDK 35，物理 1260×2800，density 560，arm64-v8a（设备序列号已脱敏）；显示固件 `PD2309_A_15.1.21.3.W10.V000L1`（详见 `docs/mockups/v134-real-device/final-code21/device-info.txt`）

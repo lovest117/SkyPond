@@ -12,10 +12,11 @@
 
 ## 2. 版本号
 
-- 唯一来源 `version.json`：`version`、`android.versionName/versionCode`、`windows.fileVersion/manifestVersion`。
+- 唯一来源 `version.json`：`version`、`android.versionName/versionCode/package`、`windows.fileVersion/manifestVersion`。
 - 副本三处：`package.json` 的 version、`native/windows/SkyPond.csproj` 的 `<Version>`、`native/windows/app.manifest` 的 assemblyIdentity version。
+- Android 包名自 1.3.4 起为 **`panda.skypond.app`**；`version.json` 的 `android.package` 为单一真源，`version.mjs check` 校验 `AndroidManifest.xml`、`android/java/panda/skypond/app/*.java` 包声明、`android/res/xml/wallpaper.xml` 的 `settingsActivity` 与 `scripts/build-android-linux.sh` 的 javac 路径，并拒绝旧包名 `com.skypond.koipond` / 暂定包名 `com.skypond.app`。旧包名仅作历史记录保留在旧 release notes 中（须标注新包名），不能作为新发布包名。
 - 改完必跑 `node scripts/version.mjs check`；`release.yml` 也会校验 tag 与 version.json 一致。
-- Android `versionCode` 每版递增 1（1.3.0 为 14）。
+- Android `versionCode` 每版递增 1（1.3.0 为 14；1.3.4 为 22）。
 
 ## 3. 发版流程清单
 
@@ -32,6 +33,8 @@
 ## 4. 分发通道
 
 两盘都是**文件夹级"活"分享**：往文件夹里更新内容，既有永久链接自动包含新文件，无需重建分享、无需重发链接。同文件夹的历史旧分享也会同步更新，不要随意取消。
+
+- **Android 包名变更提醒（1.3.4 起）**：自 1.3.4 / versionCode 22 起包名统一为 `panda.skypond.app`，上一版旧包名 `com.skypond.koipond` 无法覆盖升级（数据不自动迁移）；网盘/README/FAQ/下载页说明须同步新包名，旧包名 APK 从网盘清理。发布包只保留最新三端资产与 SHA256SUMS，不再保留旧版本文件夹/旧 APK。
 
 - **百度**：文件夹 `/Business/SkyPond · 半亩方塘 · 桌面锦鲤互动壁纸`，每版建 `v<ver>` 子文件夹上传 4 资产。
   - 分享：`https://pan.baidu.com/netdisk/share?surl=DOfmjcewhvjKwjuHr2o23A`，提取码 `skpd`，永久。

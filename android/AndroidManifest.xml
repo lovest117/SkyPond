@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.skypond.koipond">
+    package="panda.skypond.app">
 
     <!-- City weather from Open-Meteo. -->
     <uses-permission android:name="android.permission.INTERNET" />

@@ -1,3 +1,5 @@
+> 历史记录：本计划对应 Android 1.3.3 / versionCode 21，当时包名为 `com.skypond.koipond`。自 Android 1.3.4 / versionCode 22 起发布包名统一为 `panda.skypond.app`，旧包名无法覆盖升级（数据不自动迁移）。
+
 # Android 1.3.3（code 21）整改与复验计划
 
 ## 已完成
