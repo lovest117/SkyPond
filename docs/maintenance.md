@@ -4,7 +4,7 @@
 
 ## 1. 项目坐标
 
-- 源码仓库：`D:\Apps\SkyPond-src`（Windows 机器 DESKTOP-7）；远端 `https://github.com/lovest117/SkyPond`；主分支 `main`；版本 tag `v<X.Y.Z>`。
+- 源码仓库：`D:\Apps\SkyPond-src`（Windows 机器 DESKTOP-7）；远端 `https://github.com/lovest117/SkyPond`；主分支 `main`；整包版本 tag `v<X.Y.Z>`；Android 单端发布 tag `v<根版本>-android.<android.versionName>`（如 `v1.3.9-android.1.3.5`，Windows/Web 保持根版本不变）。
 - 本地运行位：`D:\Apps\SkyPond`，只放官方 CI 包，双击 exe 启动，无启动 bat。
 - Web 版：skypond.pages.dev，`pages.yml` 随 main 推送自动部署。
 - CI 三件套：`ci.yml`（测试 + 版本校验）、`release.yml`（`v*` tag 推送触发发版）、`pages.yml`。
@@ -16,14 +16,14 @@
 - 副本三处：`package.json` 的 version、`native/windows/SkyPond.csproj` 的 `<Version>`、`native/windows/app.manifest` 的 assemblyIdentity version。
 - Android 包名自 1.3.4 起为 **`panda.skypond.app`**；`version.json` 的 `android.package` 为单一真源，`version.mjs check` 校验 `AndroidManifest.xml`、`android/java/panda/skypond/app/*.java` 包声明、`android/res/xml/wallpaper.xml` 的 `settingsActivity` 与 `scripts/build-android-linux.sh` 的 javac 路径，并拒绝旧包名 `com.skypond.koipond` / 暂定包名 `com.skypond.app`。旧包名仅作历史记录保留在旧 release notes 中（须标注新包名），不能作为新发布包名。
 - 改完必跑 `node scripts/version.mjs check`；`release.yml` 也会校验 tag 与 version.json 一致。
-- Android `versionCode` 每版递增 1（1.3.0 为 14；1.3.4 为 22）。
+- Android `versionCode` 每版递增 1（1.3.0 为 14；1.3.4 为 22；1.3.5 为 23）。
 
 ## 3. 发版流程清单
 
 1. 功能合入 main；更新 version.json 与三处副本；`version.mjs check` 通过。
 2. 测试全绿：`node --test tests/*.test.cjs`（Windows 上必须显式展开文件列表，目录形式 `node --test tests/` 会失败）。
 3. 更新 `docs/release-notes-<ver>.md`；如有画面变化，重截 `docs/screenshots/` 整套并按新版本改名。
-4. 提交推送 main；打 tag `v<ver>` 推送 → `release.yml` 自动产出 4 资产：`SkyPond-<ver>-Windows.zip`、`-Android.apk`、`-Web.zip`、`SHA256SUMS.txt`。
+4. 提交推送 main；打 tag `v<ver>` 推送 → `release.yml` 自动产出 4 资产：`SkyPond-<ver>-Windows.zip`、`-Android.apk`、`-Web.zip`、`SHA256SUMS.txt`。仅 Android 单端发版时，根版本与 Windows/Web 不动，使用 `v<根版本>-android.<android.versionName>` tag；CI 同样产出 Windows/Web 根版本包 + 新 Android 包，发布说明取 `docs/release-notes-<android.versionName>-android.md`。
 5. 下载资产，SHA256 与 `SHA256SUMS.txt` 逐一比对。
 6. 本地替换：结束旧进程 → 用官方包替换 `D:\Apps\SkyPond` → 启动验证（用户既定偏好）。
 7. 百度网盘分发（§4）。

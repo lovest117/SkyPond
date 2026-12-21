@@ -366,7 +366,8 @@
       this.sprinkle = []; this.sprinkleMax = 24; this.lastSprinkle = null;
       this.petalRippleMax = 36; this.petalRipples = []; this.petalImpacts = []; this.lastPetalImpact = null;
       // 安卓降载预算（app.js 按宿主置位）：落花片数/并发总数/水纹上限/生命周期低于桌面；桌面默认值不变。
-      this.androidBudget = false;
+      // 安卓活跃上限 16（约 4–5 次点击），达到上限时按最旧整组回收腾位，保证后续每次点击仍有新花瓣。
+      this.androidBudget = false; this.androidSprinkleMax = 16; this.sprinkleBatch = 0;
       this.moonScoop = null; this.moonScoops = 0; this.kindChecked = false;
       this.pendingDrops = []; this.pendingReactions = []; this.disturbLog = []; this.lastDisturb = null; this.night = false;
       // Lightning in a downpour; each flash asks the app for the thunder that follows it.
@@ -396,13 +397,31 @@
     sprinklePetals(px, py, count) {
       if (!this.w) return { count: 0, total: 0, capped: false };
       const rnd = this.rnd, sc = this.scale, w = this.w, h = this.h;
-      // 安卓预算：默认 3–4 片、并发上限 12、水纹上限 18、生命周期 4.6–7.2 秒；桌面保持 3–6 片 / 24 / 36 / 6.4–9.8 秒。
+      // 安卓预算：默认 3–4 片、活跃上限 16、水纹上限 18、生命周期 4.6–7.2 秒；桌面保持 3–6 片 / 24 / 36 / 6.4–9.8 秒。
       const budget = !!this.androidBudget;
-      const max = budget ? 12 : (this.sprinkleMax || 24);
+      const max = budget ? (this.androidSprinkleMax || 16) : (this.sprinkleMax || 24);
       const rippleMax = budget ? 18 : this.petalRippleMax;
       let want = count == null ? (budget ? 3 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 4)) : Math.round(clamp(count, 1, 8));
-      want = Math.min(want, Math.max(0, max - this.sprinkle.length));
-      if (want <= 0) { this.lastSprinkle = { count: 0, total: this.sprinkle.length, capped: true, x: px, y: py }; return this.lastSprinkle; }
+      want = Math.min(want, max);
+      let evicted = 0, evictedBatches = [];
+      if (budget) {
+        // 手机端满额不死手感：先回收最早的一整组花瓣腾位，再在本次触点原位生成新一组；
+        // 不直接 return。壁纸端 350ms 次数节流保持不变，页面内快速连点也只保留硬上限内的花瓣。
+        while (this.sprinkle.length + want > max && this.sprinkle.length) {
+          const oldest = this.sprinkle[0].batch;
+          if (oldest != null) {
+            const n = this.sprinkle.length;
+            this.sprinkle = this.sprinkle.filter(p => p.batch !== oldest);
+            const gone = n - this.sprinkle.length;
+            if (gone > 0) { evicted += gone; evictedBatches.push(oldest); continue; }
+          }
+          this.sprinkle.shift(); evicted++;
+        }
+      } else {
+        want = Math.min(want, Math.max(0, max - this.sprinkle.length));
+        if (want <= 0) { this.lastSprinkle = { count: 0, total: this.sprinkle.length, capped: true, x: px, y: py }; return this.lastSprinkle; }
+      }
+      const batch = ++this.sprinkleBatch;
       const clicked = px != null && py != null;
       const cx = clicked ? clamp(px, w * .04, w * .96) : w * (.38 + rnd() * .24);
       const cy = clicked ? clamp(py, h * .06, h * .9) : h * (.4 + rnd() * .2);
@@ -414,6 +433,7 @@
         const ox = (rnd() - .5) * 16 * sc, oy = (rnd() - .5) * 12 * sc;
         const rot0 = rnd() * TAU;
         this.sprinkle.push({
+          batch,
           x: clamp(tx + ox, 12, w - 12), y: clamp(ty + oy, 18, h - 36),
           tx, ty, ox, oy, phase: rnd() * TAU,
           rot: rot0, rot0, restRot: rot0 + (rnd() - .5) * .5, spin: (rnd() - .5) * 1.5,
@@ -423,7 +443,7 @@
           life: budget ? 4.6 + rnd() * 2.6 : 6.4 + rnd() * 3.4
         });
       }
-      this.lastSprinkle = { count: want, total: this.sprinkle.length, capped: this.sprinkle.length >= max, x: cx, y: cy, clicked, rippleMax };
+      this.lastSprinkle = { count: want, total: this.sprinkle.length, capped: this.sprinkle.length >= max || evicted > 0, x: cx, y: cy, clicked, rippleMax, batch, max, evicted, evictedBatches };
       return this.lastSprinkle;
     }
     // 水中捞月（仅夜间且有月亮/月影时）：在池中月影处荡开几圈柔和涟漪，银光碎芒随水波晃动后慢慢复原；不新增常驻对象。

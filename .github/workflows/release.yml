@@ -38,8 +38,15 @@ jobs:
       - name: 校验 tag 与 version.json 一致
         run: |
           v="$(node scripts/version.mjs version)"
-          if [ "${GITHUB_REF_NAME}" != "v$v" ]; then
-            echo "✗ tag ${GITHUB_REF_NAME} 与 version.json 的 $v 不一致"; exit 1
+          av="$(node scripts/version.mjs android.versionName)"
+          if [ "${GITHUB_REF_NAME}" = "v$v" ]; then
+            echo "RELEASE_TITLE=半亩方塘 ${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+            echo "NOTES=docs/release-notes-$v.md" >> "$GITHUB_ENV"
+          elif [ "${GITHUB_REF_NAME}" = "v$v-android.$av" ]; then
+            echo "RELEASE_TITLE=半亩方塘 Android $av（Windows / 网页 $v）" >> "$GITHUB_ENV"
+            echo "NOTES=docs/release-notes-$av-android.md" >> "$GITHUB_ENV"
+          else
+            echo "✗ tag ${GITHUB_REF_NAME} 与 version.json 不一致（整包应为 v$v；仅安卓应为 v$v-android.$av）"; exit 1
           fi
       - name: 测试与版本校验
         run: |
@@ -59,14 +66,14 @@ jobs:
         run: cd dist && sha256sum SkyPond-*.zip SkyPond-*.apk > SHA256SUMS.txt
       - name: 准备发布说明
         run: |
-          f="docs/release-notes-$(node scripts/version.mjs version).md"
+          f="${NOTES:-docs/release-notes-$(node scripts/version.mjs version).md}"
           if [ ! -f "$f" ]; then
             printf '# %s\n\n半亩方塘自动构建版本。\n' "$GITHUB_REF_NAME" > "$f"
           fi
           echo "NOTES=$f" >> "$GITHUB_ENV"
       - uses: softprops/action-gh-release@v2
         with:
-          name: 半亩方塘 ${{ github.ref_name }}
+          name: ${{ env.RELEASE_TITLE }}
           body_path: ${{ env.NOTES }}
           files: |
             dist/SkyPond-*.zip

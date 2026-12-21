@@ -29,13 +29,14 @@ function makePond(seed = 11, androidBudget = false) {
 }
 const tick = (scene, seconds, over = {}) => { const n = Math.max(1, Math.ceil(seconds * 30)); for (let i = 0; i < n; i++) scene.update(1 / 30, { ...BASE, ...over }); };
 
-test('安卓落花预算：默认 3–4 片、并发上限 12、水纹上限 18、生命周期更短；桌面默认值未变', () => {
+test('安卓落花预算：默认 3–4 片、活跃上限 16、水纹上限 18、生命周期更短；桌面默认值未变', () => {
   const { scene } = makePond(7, true);
   const res = scene.sprinklePetals(800, 420);
   assert.ok(res.count >= 3 && res.count <= 4, `安卓默认片数 3–4，实际 ${res.count}`);
   assert.equal(res.total, res.count);
   assert.equal(res.rippleMax, 18, '安卓水纹上限 18');
-  assert.ok(scene.sprinkle.length <= 12, '安卓并发花瓣上限 12');
+  assert.equal(res.max, 16, '安卓活跃花瓣上限 16');
+  assert.ok(scene.sprinkle.length <= 16, '安卓并发花瓣上限 16');
   for (const p of scene.sprinkle) {
     assert.ok(p.life >= 4.6 && p.life <= 7.2, '安卓生命周期 4.6–7.2s，短于桌面 6.4–9.8s');
   }
