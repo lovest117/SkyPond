@@ -1,6 +1,6 @@
 {
   "name": "skypond",
-  "version": "1.3.9",
+  "version": "1.3.10",
   "private": true,
   "description": "半亩方塘 · 可交互的锦鲤池塘动态壁纸",
   "scripts": {

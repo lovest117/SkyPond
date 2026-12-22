@@ -44,7 +44,7 @@ test('1.3.6 桌面设置/引导句/全屏入口/标题版本源码守卫，安�
   const win = read('native/windows/PondWindows.cs'), pondApp = read('native/windows/PondApp.cs');
   assert.ok(win.includes('Text = AppInfo.Title + " Wallpaper"') && win.includes('Text = AppInfo.Title'));
   assert.ok(pondApp.includes('tray.Text = AppInfo.Title') && pondApp.includes('new ToolStripMenuItem(AppInfo.Title)'));
-  assert.ok(html.includes('<title>半亩方塘 · 一方池塘，片刻闲心</title>'), '网页标签保持原诗意标题');
+  assert.ok(html.includes('<title>半亩方塘·云影天光</title>'), '网页标签使用用户确认的新标题');
 });
 
 test('1.3.6/1.3.7/1.3.8 互动按钮与提示：单按钮投喂↔撩拨、独立落花、无独立捞月按钮，Android 隐藏；提示只在 Dock 上方且无旧前缀', () => {
