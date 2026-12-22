@@ -170,17 +170,17 @@ test('第十一轮：vivo 应用范围提示文案 + 锁屏动态壁纸状态行
   assert.ok(css.includes('.wp-status[hidden]'), 'style.css 应保证 hidden 的状态行不显示');
 });
 
-test('版本号：version.json / package.json / csproj / app.manifest 一致（Windows 1.3.10；Android 1.3.5/23；包名 panda.skypond.app）', () => {
+test('版本号：version.json / package.json / csproj / app.manifest 一致（Windows 1.3.9；Android 1.3.5/23；包名 panda.skypond.app）', () => {
   const v = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));
-  assert.equal(v.version, '1.3.10');
+  assert.equal(v.version, '1.3.9');
   assert.equal(v.android.versionName, '1.3.5', 'Android 版本名 1.3.5');
   assert.equal(v.android.versionCode, 23, 'Android versionCode 每版递增 1：22 → 23');
   assert.equal(v.android.package, 'panda.skypond.app');
-  assert.equal(v.windows.fileVersion, '1.3.10.0');
-  assert.equal(v.windows.manifestVersion, '1.3.10.0');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '1.3.10');
-  assert.ok(fs.readFileSync(path.join(root, 'native/windows/SkyPond.csproj'), 'utf8').includes('<Version>1.3.10</Version>'));
-  assert.ok(fs.readFileSync(path.join(root, 'native/windows/app.manifest'), 'utf8').includes('version="1.3.10.0"'));
+  assert.equal(v.windows.fileVersion, '1.3.9.0');
+  assert.equal(v.windows.manifestVersion, '1.3.9.0');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, '1.3.9');
+  assert.ok(fs.readFileSync(path.join(root, 'native/windows/SkyPond.csproj'), 'utf8').includes('<Version>1.3.9</Version>'));
+  assert.ok(fs.readFileSync(path.join(root, 'native/windows/app.manifest'), 'utf8').includes('version="1.3.9.0"'));
 });
 
 

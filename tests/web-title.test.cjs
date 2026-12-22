@@ -5,7 +5,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 
-test('1.3.10 网页标题统一为「半亩方塘·云影天光」，旧长标题无残留', () => {
+test('网页标题统一为「半亩方塘·云影天光」，旧长标题无残留', () => {
   const html = read('index.html');
   const manifest = JSON.parse(read('manifest.json'));
   const project = JSON.parse(read('project.json'));
@@ -24,7 +24,13 @@ test('1.3.10 网页标题统一为「半亩方塘·云影天光」，旧长标�
   assert.ok(!html.includes('<title>半亩方塘 · '), '标题中间点前后不留空格');
 });
 
-test('1.3.10 标题改动不误伤 Windows 窗口版本标题与 Android 应用显示名', () => {
+test('网页标题更新不改变 Windows 1.3.9 / Android 1.3.5 桌面版本与名称', () => {
+  const v = JSON.parse(read('version.json'));
+  assert.equal(v.version, '1.3.9', '根版本保持 1.3.9');
+  assert.equal(v.windows.fileVersion, '1.3.9.0', 'Windows FileVersion 保持 1.3.9.0');
+  assert.equal(v.windows.manifestVersion, '1.3.9.0', 'Windows manifestVersion 保持 1.3.9.0');
+  assert.equal(v.android.versionName, '1.3.5', 'Android 版本保持 1.3.5');
+  assert.equal(v.android.versionCode, 23, 'Android versionCode 保持 23');
   const info = read('native/windows/AppInfo.cs');
   assert.ok(info.includes('"半亩方塘 v" + version'), 'Windows 窗口标题仍为「半亩方塘 vX.Y.Z」');
   const win = read('native/windows/PondWindows.cs');

@@ -141,12 +141,12 @@ test('夜间省电增强：鱼名标签节能降频、面板打开跳过重场�
   assert.ok(app.includes("if(effectiveQuality()!=='eco'||(labelTick++%3)===0)drawLabels();\n  drawPreview(dt);"), '面板预览与标签重绘在主线程序列');
 });
 
-test('版本与缓存令牌：Windows 1.3.10 / 缓存 138 一致；Android 1.3.5/23', () => {
+test('版本与缓存令牌：Windows 1.3.9 / 缓存 138 一致；Android 1.3.5/23', () => {
   const v = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));
-  assert.equal(v.version, '1.3.10');
+  assert.equal(v.version, '1.3.9');
   assert.equal(v.android.versionName, '1.3.5');
   assert.equal(v.android.versionCode, 23);
-  assert.equal(v.windows.fileVersion, '1.3.10.0');
+  assert.equal(v.windows.fileVersion, '1.3.9.0');
   const tokens = [...html.matchAll(/\?v=([0-9]+)/g)].map(m => m[1]);
   assert.ok(tokens.length >= 8, '静态资源应带缓存令牌');
   assert.deepEqual([...new Set(tokens)], ['138'], 'index.html 缓存令牌应统一为 138');

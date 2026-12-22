@@ -17,6 +17,7 @@
 - Android 包名自 1.3.4 起为 **`panda.skypond.app`**；`version.json` 的 `android.package` 为单一真源，`version.mjs check` 校验 `AndroidManifest.xml`、`android/java/panda/skypond/app/*.java` 包声明、`android/res/xml/wallpaper.xml` 的 `settingsActivity` 与 `scripts/build-android-linux.sh` 的 javac 路径，并拒绝旧包名 `com.skypond.koipond` / 暂定包名 `com.skypond.app`。旧包名仅作历史记录保留在旧 release notes 中（须标注新包名），不能作为新发布包名。
 - 改完必跑 `node scripts/version.mjs check`；`release.yml` 也会校验 tag 与 version.json 一致。
 - Android `versionCode` 每版递增 1（1.3.0 为 14；1.3.4 为 22；1.3.5 为 23）。
+- **仅网页静态内容更新（不动 Windows/Android 版本）**：不改 `version.json` 根版本与三处副本、不打 tag、不触发 Release；只递增 `index.html` 与 `sw.js` 的缓存令牌并推送 `main`，由 `pages.yml` 部署 Cloudflare Pages。`ci.yml` 仍会按现有版本构建未发布 artifacts，但不会产生新的 Release 资产。
 
 ## 3. 发版流程清单
 
